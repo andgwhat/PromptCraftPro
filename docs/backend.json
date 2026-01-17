@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the PromptCraft Pro application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user entity.",
+          "format": "uuid"
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's full name."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The date and time when the user account was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "The date and time when the user account was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "name"
+      ]
+    },
+    "Prompt": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Prompt",
+      "type": "object",
+      "description": "Represents a prompt created by a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the prompt entity.",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the prompt."
+        },
+        "content": {
+          "type": "string",
+          "description": "The main content of the prompt."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category the prompt belongs to."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Tags associated with the prompt.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Indicates if the prompt is a favorite."
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Indicates if the prompt has been marked as deleted."
+        },
+        "isTemplate": {
+          "type": "boolean",
+          "description": "Indicates if the prompt is a template."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Prompt)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The date and time when the prompt was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "The date and time when the prompt was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "content",
+        "userId"
+      ]
+    },
+    "PromptVersion": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "PromptVersion",
+      "type": "object",
+      "description": "Represents a version of a prompt.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the prompt version entity.",
+          "format": "uuid"
+        },
+        "content": {
+          "type": "string",
+          "description": "The content of this version of the prompt."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note describing the changes in this version."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time when this version was created.",
+          "format": "date-time"
+        },
+        "promptId": {
+          "type": "string",
+          "description": "Reference to Prompt. (Relationship: Prompt 1:N PromptVersion)"
+        }
+      },
+      "required": [
+        "id",
+        "content",
+        "timestamp",
+        "promptId"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information.  User ID is derived from Firebase Authentication.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user obtained from Firebase Authentication."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/prompts/{promptId}",
+        "definition": {
+          "entityName": "Prompt",
+          "schema": {
+            "$ref": "#/backend/entities/Prompt"
+          },
+          "description": "Stores prompts created by the user. The userId is denormalized as part of the path for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user, matches the user document ID."
+            },
+            {
+              "name": "promptId",
+              "description": "The unique identifier for the prompt."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/prompts/{promptId}/promptVersions/{promptVersionId}",
+        "definition": {
+          "entityName": "PromptVersion",
+          "schema": {
+            "$ref": "#/backend/entities/PromptVersion"
+          },
+          "description": "Stores versions of a specific prompt. The userId and promptId are denormalized as part of the path for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user, matches the user document ID."
+            },
+            {
+              "name": "promptId",
+              "description": "The unique identifier for the parent prompt."
+            },
+            {
+              "name": "promptVersionId",
+              "description": "The unique identifier for the prompt version."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to ensure security, scalability, and ease of debugging, in accordance with the stated principles.  Authorization Independence is achieved by leveraging path-based ownership for `prompts` and `promptVersions` subcollections, where the user ID is embedded in the path itself (`/users/{userId}/prompts/{promptId}` and `/users/{userId}/prompts/{promptId}/promptVersions/{promptVersionId}`).  This eliminates the need for `get()` calls in security rules to validate ownership. Structural Segregation is enforced by storing prompts owned by different users in separate subcollections under their respective user documents.  This simplifies security rules, as all prompts in a user's subcollection will have the same ownership requirements. Access Modeling utilizes path-based ownership for user-specific data. QAPs are supported because `list` operations can be securely performed on the `/users/{userId}/prompts` and `/users/{userId}/prompts/{promptId}/promptVersions` collections, as the security rules can directly verify ownership based on the path. The use of dedicated collections for user data and the enforced invariants (ownership via path) enhance overall data integrity and predictability."
+  }
+}

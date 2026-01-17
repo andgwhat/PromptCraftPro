@@ -1,0 +1,114 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict user-ownership model. All data, including
+ * prompts and their versions, is private and exclusively controlled by the user who created it.
+ * There is no public or shared data.
+ *
+ * Data Structure: The data is organized hierarchically under a top-level `/users` collection.
+ * Each user's data is isolated within their own document tree: `/users/{userId}` contains the
+ * user's profile, `/users/{userId}/prompts` contains their prompts, and each prompt can have a
+ * subcollection of versions at `/users/{userId}/prompts/{promptId}/promptVersions`.
+ *
+ * Key Security Decisions:
+ * - User Enumeration Disabled: Listing documents from the top-level `/users` collection is
+ *   explicitly forbidden to prevent scraping user profile information.
+ * - Strict Ownership: All access to a user's data tree (`/users/{userId}/...`) is granted only
+ *   to the authenticated user whose UID matches the `{userId}` in the path.
+ * - No Public Access: There are no publicly readable collections. A user must be signed in
+ *   to access any data, and even then, they can only access their own.
+ * - Relational Integrity: On creation, documents must contain an ID field that matches the
+ *   corresponding ID from the path (e.g., a new document in `/users/abc/prompts/123` must
+ *   contain `userId: 'abc'`). These linking IDs are immutable once set.
+ *
+ * Denormalization for Authorization: The rules leverage the path structure for fast and secure
+ * authorization. By placing all of a user's data under `/users/{userId}`, we can check ownership
+ * without needing extra `get()` calls to other documents, resulting in more performant rules.
+ * For example, a rule on `/users/{userId}/prompts/{promptId}` can simply check if the requester's
+ * UID matches `{userId}`.
+ *
+ * Structural Segregation: Each user's data is segregated into its own document subcollection path.
+ * This pattern is inherently secure for list operations, as a query against a user-specific path
+ * like `/users/abc/prompts` can only ever return documents belonging to user 'abc'.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions for common security logic.
+    
+    /**
+     * Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user's UID matches the provided userId.
+     * This is the primary function for enforcing data ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    /**
+     * Checks for ownership on an existing document. Used for update and delete
+     * operations to prevent acting on non-existent data.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Ensures that the parent prompt document exists before allowing the creation
+     * of a prompt version. This maintains relational integrity.
+     */
+    function parentPromptExists(userId, promptId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/prompts/$(promptId));
+    }
+
+    /**
+     * @description Rules for a user's own profile document.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user creating their own user profile document for the first time.
+     * @deny (list) An authenticated user attempting to list all user documents in the database.
+     * @principle Restricts access to a user's own data tree and prevents user enumeration.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the collection of prompts owned by a user.
+     * @path /users/{userId}/prompts/{promptId}
+     * @allow (create) An authenticated user creating a new prompt within their own prompts subcollection.
+     * @deny (get) An authenticated user attempting to read a prompt belonging to another user.
+     * @principle Enforces document ownership for all read and write operations.
+     */
+    match /users/{userId}/prompts/{promptId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the collection of versions belonging to a specific prompt.
+     * @path /users/{userId}/prompts/{promptId}/promptVersions/{promptVersionId}
+     * @allow (list) An authenticated user listing all versions of one of their own prompts.
+     * @deny (create) An authenticated user trying to create a version for a prompt that does not exist.
+     * @principle Enforces ownership via the path and validates relational integrity with the parent document.
+     */
+    match /users/{userId}/prompts/{promptId}/promptVersions/{promptVersionId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && parentPromptExists(userId, promptId) && request.resource.data.promptId == promptId;
+      allow update: if isExistingOwner(userId) && request.resource.data.promptId == resource.data.promptId;
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
