@@ -13,7 +13,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { CardFooter } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -36,6 +43,8 @@ import { usePrompts } from '@/contexts/prompt-context';
 import { useToast } from '@/hooks/use-toast';
 import { Copy, History, Loader2, PenSquare, Save, Sparkles, Trash, X, PlusCircle } from 'lucide-react';
 import { useEffect, useState, useTransition, useMemo } from 'react';
+import { formatDistanceToNow } from 'date-fns';
+import type { PromptVersion } from '@/lib/types';
 
 
 export function Editor() {
@@ -46,9 +55,7 @@ export function Editor() {
   const [tagInput, setTagInput] = useState('');
   const [currentCategory, setCurrentCategory] = useState<string | undefined>(undefined);
   const [currentSubCategory, setCurrentSubCategory] = useState<string | undefined>(undefined);
-  const [newSubCategoryName, setNewSubCategoryName] = useState("");
-
-
+  
   const [isRefining, startRefining] = useTransition();
   const [isAutoTagging, startAutoTagging] = useTransition();
   const { toast } = useToast();
@@ -145,14 +152,30 @@ export function Editor() {
 
   const handleRefine = () => {
     startRefining(async () => {
+      if (!prompt) return;
       try {
         const result = await refinePrompt({ promptContent: content });
-        setContent(result.refinedContent);
+        
+        const newVersion: PromptVersion = {
+          id: `v-${Date.now()}`,
+          content: result.refinedContent,
+          note: `AI Refined: ${result.reasoning}`,
+          timestamp: new Date().toISOString(),
+        };
+
+        const updatedVersions = [newVersion, ...prompt.versions];
+
+        updatePrompt({
+          id: prompt.id,
+          versions: updatedVersions,
+        });
+
         toast({
-            title: 'Prompt Refined!',
-            description: result.reasoning,
+          title: 'New Version Created!',
+          description: 'AI-refined version has been saved. Check the History tab to view and restore it.',
         });
       } catch (error) {
+        console.error("Refining error:", error);
         toast({
           title: 'Error Refining Prompt',
           description: 'An unexpected error occurred.',
@@ -307,8 +330,32 @@ export function Editor() {
                     className="flex-1 font-code text-base resize-none border-0 shadow-none focus-visible:ring-0"
                 />
             </TabsContent>
-            <TabsContent value="history" className="p-4">
-                <p className="text-sm text-muted-foreground">Version history coming soon.</p>
+            <TabsContent value="history" className="flex-1 overflow-y-auto p-4 space-y-4">
+                {prompt.versions && prompt.versions.length > 0 ? (
+                prompt.versions.map((version) => (
+                    <Card key={version.id}>
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-semibold">
+                        Version from {formatDistanceToNow(new Date(version.timestamp), { addSuffix: true })}
+                        </CardTitle>
+                        {version.note && <CardDescription className="pt-1 text-xs">{version.note}</CardDescription>}
+                    </CardHeader>
+                    <CardContent className="text-sm text-muted-foreground whitespace-pre-wrap font-code border-t border-b py-4 my-2">
+                        {version.content}
+                    </CardContent>
+                    <CardFooter>
+                        <Button variant="outline" size="sm" onClick={() => {
+                        setContent(version.content);
+                        toast({ title: 'Version Restored to Editor', description: 'The content in the editor has been updated. Save the prompt to keep this version.' });
+                        }}>
+                        Restore to Editor
+                        </Button>
+                    </CardFooter>
+                    </Card>
+                ))
+                ) : (
+                <p className="text-sm text-muted-foreground">No version history for this prompt.</p>
+                )}
             </TabsContent>
         </Tabs>
        <CardFooter className="border-t p-4 flex justify-between items-end">
