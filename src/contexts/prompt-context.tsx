@@ -2,7 +2,8 @@
 
 import type { Prompt } from '@/lib/types';
 import { mockPrompts } from '@/lib/data';
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useState, type ReactNode, useEffect } from 'react';
+import { useUser } from '@/firebase';
 
 interface PromptContextType {
   prompts: Prompt[];
@@ -16,8 +17,23 @@ interface PromptContextType {
 const PromptContext = createContext<PromptContextType | undefined>(undefined);
 
 export function PromptProvider({ children }: { children: ReactNode }) {
-  const [prompts, setPrompts] = useState<Prompt[]>(mockPrompts);
-  const [activePromptId, setActivePromptId] = useState<string | null>(mockPrompts[0]?.id || null);
+  const { user } = useUser();
+  const [prompts, setPrompts] = useState<Prompt[]>([]);
+  const [activePromptId, setActivePromptId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      // For now, we'll continue to use mock prompts but in a real app
+      // you would fetch prompts for the logged-in user from Firestore.
+      // We will also add the mock prompts to the user's prompts if they are logged in.
+      const userPrompts = mockPrompts.map(p => ({...p, userId: user.uid}));
+      setPrompts(userPrompts);
+      setActivePromptId(userPrompts[0]?.id || null);
+    } else {
+      setPrompts([]);
+      setActivePromptId(null);
+    }
+  }, [user]);
 
   const getPromptById = useCallback((id: string) => prompts.find(p => p.id === id), [prompts]);
 
@@ -30,6 +46,11 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   }, []);
   
   const createNewPrompt = useCallback(() => {
+    if (!user) {
+      // Or maybe prompt to login
+      console.log("Please log in to create a new prompt.");
+      return;
+    }
     const newPrompt: Prompt = {
       id: `prompt-${Date.now()}`,
       title: 'Untitled Prompt',
@@ -39,14 +60,14 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       isFavorite: false,
       isDeleted: false,
       isTemplate: false,
-      userId: 'user-1',
+      userId: user.uid,
       versions: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
     setPrompts(prev => [newPrompt, ...prev]);
     setActivePromptId(newPrompt.id);
-  }, []);
+  }, [user]);
 
   return (
     <PromptContext.Provider value={{ prompts, activePromptId, setActivePromptId, getPromptById, updatePrompt, createNewPrompt }}>

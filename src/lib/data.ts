@@ -1,11 +1,12 @@
 import type { Prompt, User } from './types';
 
-export const mockUser: User = {
-  id: 'user-1',
-  name: 'Alex Duran',
-  email: 'alex.duran@example.com',
-  avatarUrl: 'https://picsum.photos/seed/100/100/100',
-};
+// The mockUser is no longer needed as we are using real authentication
+// export const mockUser: User = {
+//   id: 'user-1',
+//   name: 'Alex Duran',
+//   email: 'alex.duran@example.com',
+//   avatarUrl: 'https://picsum.photos/seed/100/100/100',
+// };
 
 export const mockPrompts: Prompt[] = [
   {
