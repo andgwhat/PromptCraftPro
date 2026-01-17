@@ -37,9 +37,6 @@ interface PromptContextType {
 const PromptContext = createContext<PromptContextType | undefined>(undefined);
 
 const INITIAL_CATEGORIES = ["Marketing", "Code", "Image Generation", "Writing", "SEO", "Productivity", "Other"];
-const GUEST_PROMPTS_KEY = 'promptCraftPro_guestPrompts';
-const GUEST_CATEGORIES_KEY = 'promptCraftPro_guestCategories';
-const GUEST_SUB_CATEGORIES_KEY = 'promptCraftPro_guestSubCategories';
 
 
 export function PromptProvider({ children }: { children: ReactNode }) {
@@ -60,83 +57,54 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
   // This effect handles loading data and resetting state when the user's authentication state changes.
   useEffect(() => {
-    // While authentication is in progress, clear the state to prevent flashing stale data.
     if (isUserLoading) {
       setPrompts([]);
       setActivePromptId(null);
       return;
     }
 
-    // Reset view-related state on any user change (login/logout) to ensure a clean slate.
+    // Reset view-related state on any user change
     setFilterTag(null);
     setSearchQuery('');
     
-    let loadedPrompts: Prompt[] = [];
-    let loadedCategories: string[] = INITIAL_CATEGORIES;
-    let loadedSubCategories: Record<string, string[]> = {};
-
     if (user) {
-      // User is logged in. Load user-specific data.
-      // NOTE: In a real app, this would fetch from Firestore.
-      loadedPrompts = mockPrompts.map(p => ({...p, userId: user.uid, subCategory: p.subCategory || undefined}));
-      // Categories and subcategories are derived from prompts, no need to load from guest's localStorage.
-    } else {
-      // Guest user: load from localStorage.
-      try {
-        const guestPromptsJson = localStorage.getItem(GUEST_PROMPTS_KEY);
-        const guestCategoriesJson = localStorage.getItem(GUEST_CATEGORIES_KEY);
-        const guestSubCategoriesJson = localStorage.getItem(GUEST_SUB_CATEGORIES_KEY);
-        
-        loadedPrompts = guestPromptsJson ? JSON.parse(guestPromptsJson) : mockPrompts.map(p => ({...p, userId: undefined, subCategory: p.subCategory || undefined}));
-        loadedCategories = guestCategoriesJson ? JSON.parse(guestCategoriesJson) : INITIAL_CATEGORIES;
-        loadedSubCategories = guestSubCategoriesJson ? JSON.parse(guestSubCategoriesJson) : {};
+      // User is logged in. Load user-specific data (mockPrompts).
+      const userPrompts = mockPrompts.map(p => ({...p, userId: user.uid, subCategory: p.subCategory || undefined}));
 
-      } catch (error) {
-        console.error("Failed to load guest data:", error);
-        loadedPrompts = mockPrompts.map(p => ({...p, userId: undefined, subCategory: p.subCategory || undefined}));
+      // Auto-delete prompts from trash after 30 days.
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+      const validPrompts = userPrompts.filter(p => {
+        if (!p.isDeleted) return true;
+        if (p.deletedAt) return new Date(p.deletedAt) > thirtyDaysAgo;
+        return true;
+      });
+      
+      setPrompts(validPrompts);
+      setManualSubCategories({}); // Reset manual sub-categories
+      
+      const promptCategories = [...new Set(validPrompts.map(p => p.category).filter(Boolean) as string[])];
+      setCategories([...new Set([...INITIAL_CATEGORIES, ...promptCategories, 'Uncategorized'])]);
+
+      // Set the first available prompt as active
+      const firstPrompt = validPrompts.find(p => !p.isDeleted);
+      if (firstPrompt) {
+        setActivePromptId(firstPrompt.id);
+        _setView(firstPrompt.category || 'All Prompts');
+      } else {
+        setActivePromptId(null);
+        _setView('All Prompts');
       }
-    }
-    
-    // Auto-delete prompts from trash after 30 days.
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-    const validPrompts = loadedPrompts.filter(p => {
-      if (!p.isDeleted) return true;
-      if (p.deletedAt) return new Date(p.deletedAt) > thirtyDaysAgo;
-      return true;
-    });
-
-    setPrompts(validPrompts);
-    setManualSubCategories(loadedSubCategories);
-
-    const promptCategories = [...new Set(validPrompts.map(p => p.category).filter(Boolean) as string[])];
-    setCategories([...new Set([...loadedCategories, ...promptCategories, 'Uncategorized'])]);
-
-    // Set the first available prompt as active for the new session.
-    const firstPrompt = validPrompts.find(p => !p.isDeleted);
-    if (firstPrompt) {
-      setActivePromptId(firstPrompt.id);
-      _setView(firstPrompt.category || 'All Prompts');
     } else {
+      // Guest user: Start with a clean slate.
+      setPrompts([]);
+      setCategories(INITIAL_CATEGORIES);
+      setManualSubCategories({});
       setActivePromptId(null);
       _setView('All Prompts');
     }
   }, [user, isUserLoading]);
-
-  // Save data to localStorage for guest users.
-  useEffect(() => {
-    if (!isUserLoading && !user) {
-      try {
-        localStorage.setItem(GUEST_PROMPTS_KEY, JSON.stringify(prompts));
-        localStorage.setItem(GUEST_CATEGORIES_KEY, JSON.stringify(categories));
-        localStorage.setItem(GUEST_SUB_CATEGORIES_KEY, JSON.stringify(manualSubCategories));
-      } catch (error) {
-        console.error("Failed to save guest data:", error);
-      }
-    }
-  }, [prompts, categories, manualSubCategories, user, isUserLoading]);
-
 
   const categoryTree = useMemo<CategoryNode[]>(() => {
     const tree: { [key: string]: Set<string> } = {};
