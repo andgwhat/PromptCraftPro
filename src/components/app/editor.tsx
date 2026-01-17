@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { CardFooter } from "@/components/ui/card";
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -151,7 +152,11 @@ export function Editor() {
         try {
             const result = await getTagsForPrompt({ promptContent: content });
             if (result.tags && result.tags.length > 0) {
-                const newTags = result.tags.filter(t => !tags.includes(t));
+                const existingTagsLower = tags.map(t => t.toLowerCase());
+                const newTags = [...new Set(result.tags.map(t => t.toLowerCase()))].filter(
+                    t => !existingTagsLower.includes(t)
+                );
+
                 if (newTags.length > 0) {
                     setTags(prevTags => [...prevTags, ...newTags]);
                     toast({
@@ -268,7 +273,7 @@ export function Editor() {
                 <p className="text-sm text-muted-foreground">Version history coming soon.</p>
             </TabsContent>
         </Tabs>
-       <div className="border-t p-4 flex justify-between items-end">
+       <CardFooter className="border-t p-4 flex justify-between items-end">
             <div className="w-full max-w-md space-y-2">
                 <div className="flex items-center justify-between">
                     <Label htmlFor="tags">Tags</Label>
@@ -290,7 +295,7 @@ export function Editor() {
                 <Input id="tags" value={tagInput} onChange={e => setTagInput(e.target.value)} onKeyDown={handleTagKeyDown} placeholder="Add a tag..." />
             </div>
             <Button onClick={handleSave}><Save className="mr-2 h-4 w-4"/>Save</Button>
-       </div>
+       </CardFooter>
     </div>
   );
 }

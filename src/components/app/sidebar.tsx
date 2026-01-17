@@ -98,7 +98,7 @@ export function AppSidebar() {
             <SidebarGroupLabel className="px-2 text-xs font-normal text-sidebar-foreground/70">TEMPLATES</SidebarGroupLabel>
             <SidebarMenu>
                 <SidebarMenuItem>
-                <SidebarMenuButton size="sm" onClick={() => alert('Viewing all templates is not yet implemented.')}>
+                <SidebarMenuButton size="sm" onClick={() => setView('Templates')} isActive={view === 'Templates'}>
                     <LayoutGrid />
                     All Templates
                 </SidebarMenuButton>

@@ -109,6 +109,8 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         filteredPrompts = prompts.filter(p => !p.isDeleted);
         if (view === 'Favorites') {
             filteredPrompts = filteredPrompts.filter(p => p.isFavorite);
+        } else if (view === 'Templates') {
+            filteredPrompts = filteredPrompts.filter(p => p.isTemplate);
         } else if (view !== 'All Prompts') {
             filteredPrompts = filteredPrompts.filter(p => p.category === view);
         }
