@@ -17,6 +17,7 @@ interface PromptContextType {
   setFilterTag: (tag: string | null) => void;
   categories: string[];
   addCategory: (category: string) => void;
+  setCategories: React.Dispatch<React.SetStateAction<string[]>>;
   view: string;
   setView: (view: string) => void;
   searchQuery: string;
@@ -171,6 +172,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     setFilterTag,
     categories,
     addCategory,
+    setCategories,
     view,
     setView,
     searchQuery,

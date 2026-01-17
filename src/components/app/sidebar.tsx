@@ -42,10 +42,83 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "../ui/input";
 import { useState } from "react";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { cn } from '@/lib/utils';
+
+function SortableMenuItem({ id, children }: { id: string; children: React.ReactNode }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.8 : 1,
+    zIndex: isDragging ? 10 : 'auto',
+  };
+
+  return (
+    <SidebarMenuItem ref={setNodeRef} style={style} {...attributes} {...listeners}>
+      {children}
+    </SidebarMenuItem>
+  );
+}
+
 
 export function AppSidebar() {
-  const { createNewPrompt, setView, view, categories, addCategory } = usePrompts();
+  const { createNewPrompt, setView, view, categories, addCategory, setCategories } = usePrompts();
   const [newCategory, setNewCategory] = useState("");
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+        const draggableCats = categories.filter(cat => cat !== 'Uncategorized');
+        const oldIndex = draggableCats.indexOf(active.id as string);
+        const newIndex = draggableCats.indexOf(over.id as string);
+        
+        if (oldIndex !== -1 && newIndex !== -1) {
+          const reorderedDraggableCats = arrayMove(draggableCats, oldIndex, newIndex);
+          const newCategories = [
+              ...reorderedDraggableCats, 
+              ...categories.filter(c => c === 'Uncategorized')
+          ];
+          setCategories(newCategories);
+        }
+    }
+  };
+
 
   const handleAddCategory = () => {
     if (newCategory.trim()) {
@@ -69,6 +142,8 @@ export function AppSidebar() {
   const getCategoryIcon = (category: string) => {
     return categoryIcons[category] || <MoreHorizontal />;
   }
+
+  const draggableCategories = categories.filter(cat => cat !== 'Uncategorized');
 
   return (
     <Sidebar>
@@ -134,20 +209,33 @@ export function AppSidebar() {
                         All Prompts
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                {categories.filter(cat => cat !== 'Uncategorized').map(category => (
-                    <SidebarMenuItem key={category}>
-                        <SidebarMenuButton size="sm" isActive={view === category} onClick={() => setView(category)}>
-                            {getCategoryIcon(category)}
-                            {category}
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                ))}
-                 <SidebarMenuItem>
-                    <SidebarMenuButton size="sm" isActive={view === 'Uncategorized'} onClick={() => setView('Uncategorized')}>
-                        {getCategoryIcon('Uncategorized')}
-                        Uncategorized
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleDragEnd}
+                >
+                  <SortableContext
+                    items={draggableCategories}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {draggableCategories.map(category => (
+                        <SortableMenuItem key={category} id={category}>
+                            <SidebarMenuButton size="sm" isActive={view === category} onClick={() => setView(category)}>
+                                {getCategoryIcon(category)}
+                                {category}
+                            </SidebarMenuButton>
+                        </SortableMenuItem>
+                    ))}
+                  </SortableContext>
+                </DndContext>
+                {categories.some(c => c === 'Uncategorized') && (
+                  <SidebarMenuItem>
+                      <SidebarMenuButton size="sm" isActive={view === 'Uncategorized'} onClick={() => setView('Uncategorized')}>
+                          {getCategoryIcon('Uncategorized')}
+                          Uncategorized
+                      </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
             </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
