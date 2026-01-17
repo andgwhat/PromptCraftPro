@@ -17,6 +17,7 @@ export interface Prompt {
   title: string;
   content: string;
   category?: string;
+  subCategory?: string;
   tags: string[];
   isFavorite: boolean;
   isDeleted: boolean;

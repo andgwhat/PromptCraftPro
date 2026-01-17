@@ -13,8 +13,16 @@ import { Star } from 'lucide-react';
 import { Button } from '../ui/button';
 
 export function Header() {
-    const { activePromptId, getPromptById } = usePrompts();
+    const { activePromptId, getPromptById, updatePrompt } = usePrompts();
     const prompt = activePromptId ? getPromptById(activePromptId) : null;
+
+    const handleFavoriteToggle = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (prompt) {
+            updatePrompt({ id: prompt.id, isFavorite: !prompt.isFavorite });
+        }
+    }
 
   return (
     <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
@@ -26,10 +34,22 @@ export function Header() {
           </BreadcrumbItem>
           {prompt && (
             <>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbLink href="#">{prompt.category}</BreadcrumbLink>
-              </BreadcrumbItem>
+              {prompt.category && (
+                <>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem>
+                    <BreadcrumbLink href="#">{prompt.category}</BreadcrumbLink>
+                  </BreadcrumbItem>
+                </>
+              )}
+               {prompt.subCategory && (
+                <>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem>
+                    <BreadcrumbLink href="#">{prompt.subCategory}</BreadcrumbLink>
+                  </BreadcrumbItem>
+                </>
+              )}
               <BreadcrumbSeparator />
               <BreadcrumbItem>
                 <BreadcrumbPage className="max-w-40 truncate">{prompt.title}</BreadcrumbPage>
@@ -40,7 +60,7 @@ export function Header() {
       </Breadcrumb>
       <div className="ml-auto flex items-center gap-2">
         {prompt && (
-            <Button variant="outline" size="icon" className="h-8 w-8">
+            <Button variant="outline" size="icon" className="h-8 w-8" onClick={handleFavoriteToggle}>
                 <Star className={`h-4 w-4 ${prompt.isFavorite ? 'fill-yellow-400 text-yellow-400' : ''}`}/>
                 <span className="sr-only">Favorite</span>
             </Button>

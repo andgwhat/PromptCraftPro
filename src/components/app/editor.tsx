@@ -35,15 +35,18 @@ import { getTagsForPrompt, refinePrompt } from '@/app/actions';
 import { usePrompts } from '@/contexts/prompt-context';
 import { useToast } from '@/hooks/use-toast';
 import { Copy, History, Loader2, PenSquare, Save, Sparkles, Trash, X } from 'lucide-react';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition, useMemo } from 'react';
 
 
 export function Editor() {
-  const { activePromptId, getPromptById, updatePrompt, categories, view } = usePrompts();
+  const { activePromptId, getPromptById, updatePrompt, categories, view, categoryTree } = usePrompts();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
+  const [currentCategory, setCurrentCategory] = useState<string | undefined>(undefined);
+  const [currentSubCategory, setCurrentSubCategory] = useState<string | undefined>(undefined);
+
 
   const [isRefining, startRefining] = useTransition();
   const [isAutoTagging, startAutoTagging] = useTransition();
@@ -51,21 +54,31 @@ export function Editor() {
 
   const prompt = activePromptId ? getPromptById(activePromptId) : null;
 
+  const subCategoryOptions = useMemo(() => {
+    if (!currentCategory) return [];
+    const treeNode = categoryTree.find(c => c.name === currentCategory);
+    return treeNode ? treeNode.subCategories : [];
+  }, [currentCategory, categoryTree]);
+
   useEffect(() => {
     if (prompt) {
       setTitle(prompt.title);
       setContent(prompt.content);
       setTags(prompt.tags);
+      setCurrentCategory(prompt.category);
+      setCurrentSubCategory(prompt.subCategory);
     } else {
       setTitle('');
       setContent('');
       setTags([]);
+      setCurrentCategory(undefined);
+      setCurrentSubCategory(undefined);
     }
   }, [prompt]);
 
   const handleSave = () => {
     if (activePromptId) {
-      updatePrompt({ id: activePromptId, title, content, tags });
+      updatePrompt({ id: activePromptId, title, content, tags, category: currentCategory, subCategory: currentSubCategory });
       toast({
         title: 'Prompt Saved',
       });
@@ -74,7 +87,20 @@ export function Editor() {
   
   const handleCategoryChange = (newCategory: string) => {
     if (activePromptId) {
-      updatePrompt({ id: activePromptId, category: newCategory });
+      setCurrentCategory(newCategory);
+      // Reset sub-category if it's not valid for the new category
+      const newSubOptions = categoryTree.find(c => c.name === newCategory)?.subCategories || [];
+      if (!newSubOptions.includes(currentSubCategory || '')) {
+          setCurrentSubCategory(undefined);
+      }
+      updatePrompt({ id: activePromptId, category: newCategory, subCategory: undefined });
+    }
+  };
+
+  const handleSubCategoryChange = (newSubCategory: string) => {
+    if (activePromptId) {
+        setCurrentSubCategory(newSubCategory);
+        updatePrompt({ id: activePromptId, subCategory: newSubCategory });
     }
   };
 
@@ -94,11 +120,20 @@ export function Editor() {
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(content);
-    toast({
-      title: 'Prompt Copied!',
-      description: 'The prompt content has been copied to your clipboard.',
-    });
+    if (typeof window !== 'undefined' && window.navigator.clipboard) {
+        navigator.clipboard.writeText(content).then(() => {
+            toast({
+                title: 'Prompt Copied!',
+                description: 'The prompt content has been copied to your clipboard.',
+            });
+        }).catch(err => {
+            toast({
+                title: 'Failed to Copy',
+                description: 'Could not copy text to clipboard.',
+                variant: 'destructive',
+            });
+        });
+    }
   };
 
   const handleDelete = () => {
@@ -204,8 +239,8 @@ export function Editor() {
                     onBlur={handleSave}
                     className="text-xl font-semibold border-0 shadow-none p-0 focus-visible:ring-0 h-auto"
                 />
-                <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
-                    <Select value={prompt.category} onValueChange={handleCategoryChange}>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 flex-wrap">
+                    <Select value={currentCategory} onValueChange={handleCategoryChange}>
                         <SelectTrigger className="w-auto h-auto p-0 border-0 bg-transparent focus:ring-0 focus:ring-offset-0 gap-1">
                             <SelectValue placeholder="Select category" />
                         </SelectTrigger>
@@ -213,6 +248,19 @@ export function Editor() {
                             {categories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
                         </SelectContent>
                     </Select>
+                    {subCategoryOptions.length > 0 && (
+                        <>
+                            <span>/</span>
+                            <Select value={currentSubCategory} onValueChange={handleSubCategoryChange}>
+                                <SelectTrigger className="w-auto h-auto p-0 border-0 bg-transparent focus:ring-0 focus:ring-offset-0 gap-1">
+                                    <SelectValue placeholder="Select sub-category" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {subCategoryOptions.map(sub => <SelectItem key={sub} value={sub}>{sub}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </>
+                    )}
                     <span>|</span>
                     <span>{content.length} chars</span>
                 </div>

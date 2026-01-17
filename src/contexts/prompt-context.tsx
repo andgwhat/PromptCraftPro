@@ -5,6 +5,11 @@ import { mockPrompts } from '@/lib/data';
 import { createContext, useCallback, useContext, useState, type ReactNode, useEffect, useMemo } from 'react';
 import { useUser } from '@/firebase';
 
+interface CategoryNode {
+  name: string;
+  subCategories: string[];
+}
+
 interface PromptContextType {
   prompts: Prompt[];
   displayedPrompts: Prompt[];
@@ -18,8 +23,11 @@ interface PromptContextType {
   categories: string[];
   addCategory: (category: string) => void;
   setCategories: React.Dispatch<React.SetStateAction<string[]>>;
+  categoryTree: CategoryNode[];
   view: string;
   setView: (view: string) => void;
+  activeSubCategory: string | null;
+  setActiveSubCategory: (subCategory: string | null) => void;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
 }
@@ -36,16 +44,22 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const [activePromptId, setActivePromptId] = useState<string | null>(null);
   const [filterTag, setFilterTag] = useState<string | null>(null);
   const [categories, setCategories] = useState<string[]>(INITIAL_CATEGORIES);
-  const [view, setView] = useState<string>('All Prompts');
+  const [view, _setView] = useState<string>('All Prompts');
+  const [activeSubCategory, setActiveSubCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isInitialLoad, setIsInitialLoad] = useState(true);
+
+  const setView = useCallback((newView: string) => {
+    _setView(newView);
+    setActiveSubCategory(null);
+  }, []);
 
   useEffect(() => {
     let loadedPrompts: Prompt[] = [];
     if (user) {
       // NOTE: In a real app, this would fetch from Firestore.
       // For now, we'll use mock prompts and assign the current user's ID.
-      loadedPrompts = mockPrompts.map(p => ({...p, userId: user.uid}));
+      loadedPrompts = mockPrompts.map(p => ({...p, userId: user.uid, subCategory: p.subCategory || undefined}));
     } else {
       // Guest user: load from localStorage or use mock prompts as a default.
       try {
@@ -54,11 +68,11 @@ export function PromptProvider({ children }: { children: ReactNode }) {
           loadedPrompts = JSON.parse(guestPromptsJson);
         } else {
           // No prompts in localStorage, so use mocks without a userId.
-          loadedPrompts = mockPrompts.map(p => ({...p, userId: undefined}));
+          loadedPrompts = mockPrompts.map(p => ({...p, userId: undefined, subCategory: p.subCategory || undefined}));
         }
       } catch (error) {
         console.error("Failed to load guest prompts:", error);
-        loadedPrompts = mockPrompts.map(p => ({...p, userId: undefined}));
+        loadedPrompts = mockPrompts.map(p => ({...p, userId: undefined, subCategory: p.subCategory || undefined}));
       }
     }
     
@@ -67,7 +81,11 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     setCategories(prev => [...new Set([...prev, ...promptCategories, 'Uncategorized'])]);
 
     if (loadedPrompts.length > 0) {
-      setActivePromptId(loadedPrompts.find(p => !p.isDeleted)?.id || null);
+      const firstPrompt = loadedPrompts.find(p => !p.isDeleted)
+      if (firstPrompt) {
+        setActivePromptId(firstPrompt.id);
+        _setView(firstPrompt.category || 'All Prompts');
+      }
     } else {
       setActivePromptId(null);
     }
@@ -85,6 +103,33 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       }
     }
   }, [prompts, user, isInitialLoad]);
+
+  const categoryTree = useMemo<CategoryNode[]>(() => {
+    const tree: { [key: string]: Set<string> } = {};
+    prompts.forEach(p => {
+        if (p.category && !p.isDeleted) {
+            if (!tree[p.category]) {
+                tree[p.category] = new Set();
+            }
+            if (p.subCategory) {
+                tree[p.category].add(p.subCategory);
+            }
+        }
+    });
+
+    const sortedCategories = [...categories].sort((a, b) => {
+      if (a === 'Uncategorized') return 1;
+      if (b === 'Uncategorized') return -1;
+      return a.localeCompare(b);
+    })
+
+    return sortedCategories
+      .filter(cat => cat in tree || !INITIAL_CATEGORIES.includes(cat))
+      .map(catName => ({
+        name: catName,
+        subCategories: tree[catName] ? Array.from(tree[catName]).sort() : []
+      }));
+  }, [prompts, categories]);
 
   const addCategory = useCallback((newCategory: string) => {
     if (newCategory && !categories.includes(newCategory)) {
@@ -115,6 +160,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       title: 'Untitled Prompt',
       content: '',
       category: 'Uncategorized',
+      subCategory: undefined,
       tags: [],
       isFavorite: false,
       isDeleted: false,
@@ -127,7 +173,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     setPrompts(prev => [newPrompt, ...prev]);
     setActivePromptId(newPrompt.id);
     setView('All Prompts');
-  }, [user]);
+  }, [user, setView]);
 
   const displayedPrompts = useMemo(() => {
     let filteredPrompts = prompts;
@@ -142,6 +188,9 @@ export function PromptProvider({ children }: { children: ReactNode }) {
             filteredPrompts = filteredPrompts.filter(p => p.isTemplate);
         } else if (view !== 'All Prompts') {
             filteredPrompts = filteredPrompts.filter(p => p.category === view);
+            if (activeSubCategory) {
+                filteredPrompts = filteredPrompts.filter(p => p.subCategory === activeSubCategory);
+            }
         }
     }
 
@@ -157,7 +206,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     }
 
     return filteredPrompts.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-  }, [prompts, view, filterTag, searchQuery]);
+  }, [prompts, view, activeSubCategory, filterTag, searchQuery]);
 
 
   const value = {
@@ -173,8 +222,11 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     categories,
     addCategory,
     setCategories,
+    categoryTree,
     view,
     setView,
+    activeSubCategory,
+    setActiveSubCategory: _setView as (sub: string | null) => void,
     searchQuery,
     setSearchQuery,
   };

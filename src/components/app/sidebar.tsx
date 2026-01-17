@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   MoreHorizontal,
   Download,
+  ChevronRight,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -26,6 +27,11 @@ import {
   SidebarGroupLabel,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import { Logo } from '@/components/icons';
 import { UserNav } from './user-nav';
 import { usePrompts } from '@/contexts/prompt-context';
@@ -90,7 +96,7 @@ function SortableMenuItem({ id, children }: { id: string; children: React.ReactN
 
 
 export function AppSidebar() {
-  const { createNewPrompt, setView, view, categories, addCategory, setCategories, displayedPrompts } = usePrompts();
+  const { createNewPrompt, setView, view, categories, addCategory, setCategories, displayedPrompts, categoryTree, activeSubCategory, setActiveSubCategory } = usePrompts();
   const [newCategory, setNewCategory] = useState("");
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
@@ -113,6 +119,7 @@ export function AppSidebar() {
       Title: prompt.title,
       Content: prompt.content,
       Category: prompt.category || 'N/A',
+      'Sub-Category': prompt.subCategory || 'N/A',
       Tags: prompt.tags.join(', '),
       'Is Favorite': prompt.isFavorite ? 'Yes' : 'No',
       'Created At': new Date(prompt.createdAt).toLocaleString(),
@@ -178,7 +185,8 @@ export function AppSidebar() {
     return categoryIcons[category] || <MoreHorizontal />;
   }
 
-  const draggableCategories = categories.filter(cat => cat !== 'Uncategorized');
+  const draggableCategories = categoryTree.filter(c => c.name !== 'Uncategorized');
+  const uncategorized = categoryTree.find(c => c.name === 'Uncategorized');
 
   return (
     <Sidebar>
@@ -194,7 +202,7 @@ export function AppSidebar() {
               <PlusCircle className="mr-2 h-4 w-4" />
               New Prompt
           </Button>
-          <Button onClick={handleExport} variant="ghost" className="w-full border border-sidebar-border bg-sidebar text-sidebar-foreground hover:bg-sidebar-accent">
+          <Button onClick={handleExport} variant="outline" className="w-full border border-sidebar-border bg-sidebar text-sidebar-foreground hover:bg-sidebar-accent">
             <Download className="mr-2 h-4 w-4" />
             Export to Excel
           </Button>
@@ -259,30 +267,56 @@ export function AppSidebar() {
                     onDragEnd={handleDragEnd}
                   >
                     <SortableContext
-                      items={draggableCategories}
+                      items={draggableCategories.map(c => c.name)}
                       strategy={verticalListSortingStrategy}
                     >
-                      {draggableCategories.map(category => (
-                          <SortableMenuItem key={category} id={category}>
-                              <SidebarMenuButton size="sm" isActive={view === category} onClick={() => setView(category)}>
-                                  {getCategoryIcon(category)}
-                                  {category}
+                      {draggableCategories.map(categoryNode => (
+                          <SortableMenuItem key={categoryNode.name} id={categoryNode.name}>
+                            {categoryNode.subCategories.length > 0 ? (
+                              <Collapsible>
+                                <CollapsibleTrigger asChild className="w-full">
+                                    <SidebarMenuButton size="sm" isActive={view === categoryNode.name && !activeSubCategory} onClick={() => setView(categoryNode.name)} className="justify-between">
+                                      <div className="flex items-center gap-2">
+                                        {getCategoryIcon(categoryNode.name)}
+                                        <span>{categoryNode.name}</span>
+                                      </div>
+                                      <ChevronRight className="h-4 w-4 shrink-0 transition-transform duration-200 data-[state=open]:rotate-90" />
+                                    </SidebarMenuButton>
+                                </CollapsibleTrigger>
+                                <CollapsibleContent>
+                                  <SidebarMenu className="ml-5 mt-1 border-l border-sidebar-border pl-3">
+                                    {categoryNode.subCategories.map(sub => (
+                                      <SidebarMenuItem key={sub}>
+                                        <SidebarMenuButton
+                                          size="sm"
+                                          className="h-7 font-normal"
+                                          isActive={view === categoryNode.name && activeSubCategory === sub}
+                                          onClick={() => {
+                                            (setActiveSubCategory as any)(categoryNode.name);
+                                            setTimeout(() => setActiveSubCategory(sub), 0)
+                                          }}
+                                        >
+                                          {sub}
+                                        </SidebarMenuButton>
+                                      </SidebarMenuItem>
+                                    ))}
+                                  </SidebarMenu>
+                                </CollapsibleContent>
+                              </Collapsible>
+                            ) : (
+                              <SidebarMenuButton size="sm" isActive={view === categoryNode.name && !activeSubCategory} onClick={() => setView(categoryNode.name)}>
+                                {getCategoryIcon(categoryNode.name)}
+                                {categoryNode.name}
                               </SidebarMenuButton>
+                            )}
                           </SortableMenuItem>
                       ))}
                     </SortableContext>
                   </DndContext>
                 ) : (
-                   draggableCategories.map(category => (
-                      <SidebarMenuItem key={category}>
-                          <SidebarMenuButton size="sm" isActive={view === category} onClick={() => setView(category)}>
-                              {getCategoryIcon(category)}
-                              {category}
-                          </SidebarMenuButton>
-                      </SidebarMenuItem>
-                  ))
+                  null
                 )}
-                {categories.some(c => c === 'Uncategorized') && (
+                {uncategorized && (
                   <SidebarMenuItem>
                       <SidebarMenuButton size="sm" isActive={view === 'Uncategorized'} onClick={() => setView('Uncategorized')}>
                           {getCategoryIcon('Uncategorized')}

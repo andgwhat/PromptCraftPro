@@ -60,6 +60,10 @@
           "type": "string",
           "description": "The category the prompt belongs to."
         },
+        "subCategory": {
+          "type": "string",
+          "description": "The sub-category the prompt belongs to."
+        },
         "tags": {
           "type": "array",
           "description": "Tags associated with the prompt.",
