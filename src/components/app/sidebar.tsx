@@ -41,7 +41,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Input } from "../ui/input";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   DndContext,
   closestCenter,
@@ -89,6 +89,11 @@ function SortableMenuItem({ id, children }: { id: string; children: React.ReactN
 export function AppSidebar() {
   const { createNewPrompt, setView, view, categories, addCategory, setCategories } = usePrompts();
   const [newCategory, setNewCategory] = useState("");
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -209,25 +214,36 @@ export function AppSidebar() {
                         All Prompts
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={handleDragEnd}
-                >
-                  <SortableContext
-                    items={draggableCategories}
-                    strategy={verticalListSortingStrategy}
+                {isMounted ? (
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleDragEnd}
                   >
-                    {draggableCategories.map(category => (
-                        <SortableMenuItem key={category} id={category}>
-                            <SidebarMenuButton size="sm" isActive={view === category} onClick={() => setView(category)}>
-                                {getCategoryIcon(category)}
-                                {category}
-                            </SidebarMenuButton>
-                        </SortableMenuItem>
-                    ))}
-                  </SortableContext>
-                </DndContext>
+                    <SortableContext
+                      items={draggableCategories}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      {draggableCategories.map(category => (
+                          <SortableMenuItem key={category} id={category}>
+                              <SidebarMenuButton size="sm" isActive={view === category} onClick={() => setView(category)}>
+                                  {getCategoryIcon(category)}
+                                  {category}
+                              </SidebarMenuButton>
+                          </SortableMenuItem>
+                      ))}
+                    </SortableContext>
+                  </DndContext>
+                ) : (
+                   draggableCategories.map(category => (
+                      <SidebarMenuItem key={category}>
+                          <SidebarMenuButton size="sm" isActive={view === category} onClick={() => setView(category)}>
+                              {getCategoryIcon(category)}
+                              {category}
+                          </SidebarMenuButton>
+                      </SidebarMenuItem>
+                  ))
+                )}
                 {categories.some(c => c === 'Uncategorized') && (
                   <SidebarMenuItem>
                       <SidebarMenuButton size="sm" isActive={view === 'Uncategorized'} onClick={() => setView('Uncategorized')}>
