@@ -89,11 +89,8 @@ export function Editor() {
   const handleCategoryChange = (newCategory: string) => {
     if (activePromptId) {
       setCurrentCategory(newCategory);
-      // Reset sub-category if it's not valid for the new category
-      const newSubOptions = categoryTree.find(c => c.name === newCategory)?.subCategories || [];
-      if (!newSubOptions.includes(currentSubCategory || '')) {
-          setCurrentSubCategory(undefined);
-      }
+      // When category changes, always reset the sub-category.
+      setCurrentSubCategory(undefined);
       updatePrompt({ id: activePromptId, category: newCategory, subCategory: undefined });
     }
   };
