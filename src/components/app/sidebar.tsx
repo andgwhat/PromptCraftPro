@@ -14,6 +14,7 @@ import {
   MoreHorizontal,
   Download,
   ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -28,6 +29,18 @@ import {
   SidebarSeparator,
   SidebarMenuAction,
 } from '@/components/ui/sidebar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuPortal,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Collapsible,
   CollapsibleContent,
@@ -70,6 +83,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { useToast } from '@/hooks/use-toast';
+import type { Prompt } from '@/lib/types';
 
 function SortableMenuItem({ id, children }: { id: string; children: React.ReactNode }) {
   const {
@@ -97,7 +111,7 @@ function SortableMenuItem({ id, children }: { id: string; children: React.ReactN
 
 
 export function AppSidebar() {
-  const { createNewPrompt, setView, view, categories, addCategory, setCategories, displayedPrompts, categoryTree, activeSubCategory, setActiveSubCategory, addSubCategory } = usePrompts();
+  const { createNewPrompt, setView, view, categories, addCategory, setCategories, displayedPrompts, categoryTree, activeSubCategory, setActiveSubCategory, addSubCategory, prompts } = usePrompts();
   const [newCategory, setNewCategory] = useState("");
   const [newSubCategoryName, setNewSubCategoryName] = useState("");
   const [isMounted, setIsMounted] = useState(false);
@@ -107,17 +121,17 @@ export function AppSidebar() {
     setIsMounted(true);
   }, []);
 
-  const handleExport = () => {
-    if (!displayedPrompts || displayedPrompts.length === 0) {
+  const generateAndDownloadExcel = (promptsToExport: Prompt[], fileName: string) => {
+    if (!promptsToExport || promptsToExport.length === 0) {
       toast({
         title: 'No Prompts to Export',
-        description: 'There are no prompts in the current view to export.',
+        description: 'There are no prompts in the selected filter to export.',
         variant: 'destructive',
       });
       return;
     }
 
-    const dataToExport = displayedPrompts.map((prompt) => ({
+    const dataToExport = promptsToExport.map((prompt) => ({
       Title: prompt.title,
       Content: prompt.content,
       Category: prompt.category || 'N/A',
@@ -131,8 +145,42 @@ export function AppSidebar() {
     const ws = XLSX.utils.json_to_sheet(dataToExport);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Prompts');
-    XLSX.writeFile(wb, 'PromptCraftPro_Prompts.xlsx');
+    XLSX.writeFile(wb, `${fileName}.xlsx`);
   };
+
+  const handleExportCurrentView = () => {
+    let viewName = view;
+    if (view !== 'All Prompts' && activeSubCategory) {
+        viewName = `${view}_${activeSubCategory}`;
+    }
+    generateAndDownloadExcel(displayedPrompts, `PromptCraftPro_Export_${viewName.replace(/\s+/g, '_')}`);
+  }
+
+  const handleExportAll = () => {
+    const allNonDeleted = prompts.filter(p => !p.isDeleted);
+    generateAndDownloadExcel(allNonDeleted, 'PromptCraftPro_Export_All_Prompts');
+  }
+
+  const handleExportFavorites = () => {
+    const favorites = prompts.filter(p => p.isFavorite && !p.isDeleted);
+    generateAndDownloadExcel(favorites, 'PromptCraftPro_Export_Favorites');
+  }
+
+  const handleExportTemplates = () => {
+    const templates = prompts.filter(p => p.isTemplate && !p.isDeleted);
+    generateAndDownloadExcel(templates, 'PromptCraftPro_Export_Templates');
+  }
+
+  const handleExportCategory = (category: string) => {
+    const categoryPrompts = prompts.filter(p => p.category === category && !p.isDeleted);
+    generateAndDownloadExcel(categoryPrompts, `PromptCraftPro_Export_${category.replace(/\s+/g, '_')}`);
+  }
+
+  const handleExportSubCategory = (category: string, subCategory: string) => {
+      const subCategoryPrompts = prompts.filter(p => p.category === category && p.subCategory === subCategory && !p.isDeleted);
+      generateAndDownloadExcel(subCategoryPrompts, `PromptCraftPro_Export_${category.replace(/\s+/g, '_')}_${subCategory.replace(/\s+/g, '_')}`);
+  }
+
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -204,10 +252,67 @@ export function AppSidebar() {
               <PlusCircle className="mr-2 h-4 w-4" />
               New Prompt
           </Button>
-          <Button onClick={handleExport} variant="outline" className="w-full border border-sidebar-border bg-sidebar text-sidebar-foreground hover:bg-sidebar-accent">
-            <Download className="mr-2 h-4 w-4" />
-            Export to Excel
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button className="w-full justify-between bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
+                <div className="flex items-center gap-2">
+                  <Download className="h-4 w-4" />
+                  Export...
+                </div>
+                <ChevronDown className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-64">
+              <DropdownMenuLabel>Export Options</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleExportCurrentView}>
+                Export Current View
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleExportAll}>
+                Export All Prompts
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleExportFavorites}>
+                Export Favorites
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleExportTemplates}>
+                Export Templates
+              </DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  Export by Category
+                </DropdownMenuSubTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuSubContent>
+                    {categoryTree.map(categoryNode => (
+                      categoryNode.subCategories.length > 0 ? (
+                        <DropdownMenuSub key={categoryNode.name}>
+                          <DropdownMenuSubTrigger>{categoryNode.name}</DropdownMenuSubTrigger>
+                          <DropdownMenuPortal>
+                            <DropdownMenuSubContent>
+                              <DropdownMenuItem onClick={() => handleExportCategory(categoryNode.name)}>
+                                All in "{categoryNode.name}"
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              {categoryNode.subCategories.map(sub => (
+                                <DropdownMenuItem key={sub} onClick={() => handleExportSubCategory(categoryNode.name, sub)}>
+                                  {sub}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuSubContent>
+                          </DropdownMenuPortal>
+                        </DropdownMenuSub>
+                      ) : (
+                        <DropdownMenuItem key={categoryNode.name} onClick={() => handleExportCategory(categoryNode.name)}>
+                          {categoryNode.name}
+                        </DropdownMenuItem>
+                      )
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuPortal>
+              </DropdownMenuSub>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <SidebarGroup className="p-0">
             <SidebarGroupLabel className="px-2 text-xs font-normal text-sidebar-foreground/70">WORKSPACE</SidebarGroupLabel>
