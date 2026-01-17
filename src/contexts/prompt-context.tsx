@@ -49,62 +49,68 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const [view, _setView] = useState<string>('All Prompts');
   const [activeSubCategory, setActiveSubCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [loadedUserId, setLoadedUserId] = useState<string | null | undefined>(undefined);
 
   const setView = useCallback((newView: string) => {
     _setView(newView);
     setActiveSubCategory(null);
   }, []);
 
-  // This effect handles loading data and resetting state when the user's authentication state changes.
+  // This effect handles loading data and resetting state ONLY when the user's authentication state changes.
   useEffect(() => {
     if (isUserLoading) {
-      setPrompts([]);
-      setActivePromptId(null);
+      // Still waiting for Firebase to determine auth state.
       return;
     }
 
-    // Reset view-related state on any user change
-    setFilterTag(null);
-    setSearchQuery('');
-    
-    if (user) {
-      // User is logged in. Load user-specific data (mockPrompts).
-      const userPrompts = mockPrompts.map(p => ({...p, userId: user.uid, subCategory: p.subCategory || undefined}));
-
-      // Auto-delete prompts from trash after 30 days.
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-      const validPrompts = userPrompts.filter(p => {
-        if (!p.isDeleted) return true;
-        if (p.deletedAt) return new Date(p.deletedAt) > thirtyDaysAgo;
-        return true;
-      });
+    if (user?.uid !== loadedUserId) {
+      // User has changed (e.g., login, logout, or initial load).
+      // Reset all state to ensure a clean slate for the new session.
+      setFilterTag(null);
+      setSearchQuery('');
       
-      setPrompts(validPrompts);
-      setManualSubCategories({}); // Reset manual sub-categories
-      
-      const promptCategories = [...new Set(validPrompts.map(p => p.category).filter(Boolean) as string[])];
-      setCategories([...new Set([...INITIAL_CATEGORIES, ...promptCategories, 'Uncategorized'])]);
+      if (user) {
+        // A user is now logged in.
+        // Load the initial set of prompts for the user from mock data.
+        const userPrompts = mockPrompts.map(p => ({...p, userId: user.uid, subCategory: p.subCategory || undefined}));
+        
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-      // Set the first available prompt as active
-      const firstPrompt = validPrompts.find(p => !p.isDeleted);
-      if (firstPrompt) {
-        setActivePromptId(firstPrompt.id);
-        _setView(firstPrompt.category || 'All Prompts');
+        const validPrompts = userPrompts.filter(p => {
+          if (!p.isDeleted) return true;
+          if (p.deletedAt) return new Date(p.deletedAt) > thirtyDaysAgo;
+          return true;
+        });
+        
+        setPrompts(validPrompts);
+        setManualSubCategories({});
+        
+        const promptCategories = [...new Set(validPrompts.map(p => p.category).filter(Boolean) as string[])];
+        setCategories([...new Set([...INITIAL_CATEGORIES, ...promptCategories, 'Uncategorized'])]);
+
+        const firstPrompt = validPrompts.find(p => !p.isDeleted);
+        if (firstPrompt) {
+          setActivePromptId(firstPrompt.id);
+          _setView(firstPrompt.category || 'All Prompts');
+        } else {
+          setActivePromptId(null);
+          _setView('All Prompts');
+        }
+        
+        setLoadedUserId(user.uid);
       } else {
+        // No user is logged in (guest session or logout).
+        // Start with a completely clean slate.
+        setPrompts([]);
+        setCategories(INITIAL_CATEGORIES);
+        setManualSubCategories({});
         setActivePromptId(null);
         _setView('All Prompts');
+        setLoadedUserId(null);
       }
-    } else {
-      // Guest user: Start with a clean slate.
-      setPrompts([]);
-      setCategories(INITIAL_CATEGORIES);
-      setManualSubCategories({});
-      setActivePromptId(null);
-      _setView('All Prompts');
     }
-  }, [user, isUserLoading]);
+  }, [user, isUserLoading, loadedUserId]);
 
   const categoryTree = useMemo<CategoryNode[]>(() => {
     const tree: { [key: string]: Set<string> } = {};
