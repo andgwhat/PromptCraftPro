@@ -190,13 +190,13 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent className="p-2 flex-col flex gap-4">
         <div className="space-y-2">
-          <Button onClick={createNewPrompt} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+          <Button onClick={createNewPrompt} className="w-full bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
               <PlusCircle className="mr-2 h-4 w-4" />
               New Prompt
           </Button>
-          <Button onClick={handleExport} variant="outline" className="w-full">
+          <Button onClick={handleExport} variant="ghost" className="w-full border border-sidebar-border text-sidebar-foreground hover:bg-sidebar-accent">
             <Download className="mr-2 h-4 w-4" />
-            Export Prompts
+            Export to Excel
           </Button>
         </div>
         <SidebarGroup className="p-0">
