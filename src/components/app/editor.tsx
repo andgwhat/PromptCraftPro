@@ -148,10 +148,10 @@ export function Editor() {
 
   const handleSaveAsTemplate = () => {
     if (activePromptId) {
-      updatePrompt({ id: activePromptId, isTemplate: true });
+      updatePrompt({ id: activePromptId, isTemplate: !prompt?.isTemplate });
       toast({
-        title: 'Saved as Template',
-        description: 'This prompt can now be reused from the templates section.',
+        title: prompt?.isTemplate ? 'Removed from Templates' : 'Saved as Template',
+        description: prompt?.isTemplate ? 'This prompt is no longer a template.' : 'This prompt can now be reused from the templates section.',
       });
     }
   };
@@ -297,10 +297,8 @@ export function Editor() {
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter') {
                                                 e.preventDefault();
-                                                handleCreateSubCategory();
-                                                // Manually close dialog
-                                                (e.target as HTMLElement).closest('[role="dialog"]')
-                                                    ?.querySelector('[aria-label="Close"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+                                                const actionButton = (e.target as HTMLElement).closest('[role="dialog"]')?.nextElementSibling?.querySelector('button:last-child') as HTMLElement | null;
+                                                actionButton?.click();
                                             }
                                         }}
                                     />
@@ -321,7 +319,9 @@ export function Editor() {
                     {isRefining ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                     AI Refactor
                 </Button>
-                <Button variant="outline" onClick={handleSaveAsTemplate}>Save as Template</Button>
+                <Button variant="outline" onClick={handleSaveAsTemplate}>
+                    {prompt.isTemplate ? 'Remove from Templates' : 'Save as Template'}
+                </Button>
                 <Separator orientation="vertical" className="h-6 mx-2" />
                 <Button variant="ghost" size="icon" onClick={handleCopy}><Copy className="h-4 w-4"/></Button>
                 {view !== 'Trash' && (
