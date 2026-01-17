@@ -243,13 +243,13 @@ export function Editor() {
 
   return (
     <div className="flex h-full flex-col bg-card">
-        <div className="flex items-center justify-between p-4 border-b">
-            <div>
+        <div className="flex items-center justify-between gap-4 p-4 border-b">
+            <div className="flex-1 min-w-0">
                 <Input 
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     onBlur={handleSave}
-                    className="text-xl font-semibold border-0 shadow-none p-0 focus-visible:ring-0 h-auto"
+                    className="text-xl font-semibold border-0 shadow-none p-0 focus-visible:ring-0 h-auto w-full"
                 />
                 <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground mt-1">
                     <Select value={currentCategory} onValueChange={handleCategoryChange}>

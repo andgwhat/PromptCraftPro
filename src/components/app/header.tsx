@@ -67,7 +67,7 @@ export function Header() {
               )}
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <BreadcrumbPage className="max-w-40 truncate">{prompt.title}</BreadcrumbPage>
+                <BreadcrumbPage className="max-w-md truncate">{prompt.title}</BreadcrumbPage>
               </BreadcrumbItem>
             </>
           )}
