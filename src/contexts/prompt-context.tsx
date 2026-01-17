@@ -49,7 +49,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
 
   const [prompts, setPrompts] = useState<Prompt[]>([]);
-  const [activePromptId, setActivePromptId] = useState<string | null>(null);
+  const [activePromptId, _setActivePromptId] = useState<string | null>(null);
   const [filterTag, setFilterTag] = useState<string | null>(null);
   const [categories, setCategoriesState] = useState<string[]>([]);
   const [manualSubCategories, setManualSubCategories] = useState<Record<string, string[]>>({});
@@ -60,13 +60,18 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const { setOpenMobile } = useSidebar();
   const [sessionUser, setSessionUser] = useState<typeof user | null>(null);
 
+  const setActivePromptId = useCallback((id: string | null) => {
+    _setActivePromptId(id);
+  }, []);
+
   const setView = useCallback((newView: string) => {
     _setView(newView);
     setActiveSubCategory(null);
     if (isMobile) {
       setActivePromptId(null);
+      setOpenMobile(false);
     }
-  }, [isMobile, setActivePromptId]);
+  }, [isMobile, setActivePromptId, setOpenMobile]);
   
   const promptsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
@@ -74,8 +79,6 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   }, [user, firestore]);
 
   const { data: firestorePrompts, isLoading: promptsLoading } = useCollection<Prompt>(promptsQuery);
-
-  const getPromptById = useCallback((id: string) => prompts.find(p => p.id === id), [prompts]);
 
   const displayedPrompts = useMemo(() => {
     if (user && promptsLoading) return null;
@@ -115,6 +118,18 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
     return filteredPrompts.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [prompts, view, activeSubCategory, filterTag, searchQuery, promptsLoading, user]);
+  
+  useEffect(() => {
+    if (!promptsLoading && !isMobile) {
+      if (activePromptId && !displayedPrompts?.some(p => p.id === activePromptId)) {
+        setActivePromptId(displayedPrompts?.[0]?.id || null);
+      } else if (!activePromptId && (displayedPrompts?.length ?? 0) > 0) {
+        setActivePromptId(displayedPrompts?.[0]?.id || null);
+      }
+    }
+  }, [displayedPrompts, activePromptId, promptsLoading, isMobile, setActivePromptId]);
+
+  const getPromptById = useCallback((id: string) => prompts.find(p => p.id === id), [prompts]);
 
   const updatePrompt = useCallback(async (updatedPromptData: Partial<Prompt> & { id: string }) => {
     if (!user || !firestore) return;
@@ -159,10 +174,11 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     if (sessionUser?.uid !== user?.uid) {
         setSessionUser(user);
         setPrompts([]);
-        setActivePromptId(null);
+        _setActivePromptId(null);
         setFilterTag(null);
         setSearchQuery('');
-        setView('All Prompts');
+        _setView('All Prompts'); // Use _setView to avoid side effects
+        setActiveSubCategory(null);
         setManualSubCategories({});
 
         if (user && firestore) {
@@ -173,10 +189,13 @@ export function PromptProvider({ children }: { children: ReactNode }) {
                     mockPrompts.forEach(p => {
                         const { id, ...promptData } = p;
                         const docRef = doc(promptsRef);
-                        const newPrompt = {
+                        const newPrompt: Omit<Prompt, 'id' | 'createdAt' | 'updatedAt' | 'versions'> & { id: string, createdAt: string, updatedAt: string, versions: [] } = {
                             ...promptData,
                             id: docRef.id,
                             userId: user.uid,
+                            createdAt: new Date().toISOString(),
+                            updatedAt: new Date().toISOString(),
+                            versions: [],
                         };
                         if (!newPrompt.subCategory) {
                           delete (newPrompt as any).subCategory;
@@ -213,15 +232,27 @@ export function PromptProvider({ children }: { children: ReactNode }) {
             const newCategories = Array.from(allCategoriesSet).filter(cat => !finalOrder.includes(cat));
             newCategories.sort((a,b) => a.localeCompare(b)); // Sort new categories alphabetically
 
-            // Add the new sorted categories to the end
-            finalOrder.push(...newCategories);
-
-            // Ensure "Uncategorized" is always last
+            // Add the new sorted categories to the end, before Uncategorized
             const uncategorizedIndex = finalOrder.indexOf('Uncategorized');
-            if (uncategorizedIndex > -1 && uncategorizedIndex !== finalOrder.length - 1) {
-              finalOrder.splice(uncategorizedIndex, 1);
-              finalOrder.push('Uncategorized');
+            if (uncategorizedIndex > -1) {
+              finalOrder.splice(uncategorizedIndex, 0, ...newCategories);
+            } else {
+              finalOrder.push(...newCategories);
             }
+            
+            // Ensure "Uncategorized" is always last if it exists
+            const hasUncategorized = allCategoriesSet.has('Uncategorized');
+            const currentUncategorizedIndex = finalOrder.indexOf('Uncategorized');
+
+            if (hasUncategorized && (currentUncategorizedIndex === -1 || currentUncategorizedIndex !== finalOrder.length -1)) {
+              if (currentUncategorizedIndex > -1) {
+                finalOrder.splice(currentUncategorizedIndex, 1);
+              }
+              finalOrder.push('Uncategorized');
+            } else if (!hasUncategorized && currentUncategorizedIndex > -1) {
+               finalOrder.splice(currentUncategorizedIndex, 1);
+            }
+
 
             setCategoriesState(finalOrder);
         }
@@ -229,17 +260,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         setPrompts([]);
         setCategoriesState(INITIAL_CATEGORIES);
     }
-  }, [user, isUserLoading, firestore, sessionUser, firestorePrompts, setView]);
-  
-  useEffect(() => {
-    if (!promptsLoading && !isMobile) {
-      if (activePromptId && !displayedPrompts?.some(p => p.id === activePromptId)) {
-        setActivePromptId(displayedPrompts?.[0]?.id || null);
-      } else if (!activePromptId && (displayedPrompts?.length ?? 0) > 0) {
-        setActivePromptId(displayedPrompts?.[0]?.id || null);
-      }
-    }
-  }, [displayedPrompts, activePromptId, promptsLoading, isMobile, setActivePromptId]);
+  }, [user, isUserLoading, firestore, sessionUser, firestorePrompts]);
 
   const categoryTree = useMemo<CategoryNode[]>(() => {
     const tree: { [key: string]: Set<string> } = {};
@@ -263,11 +284,11 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     }
     
     return categories
-      .filter(cat => cat in tree || INITIAL_CATEGORIES.includes(cat) || cat in manualSubCategories)
       .map(catName => ({
         name: catName,
         subCategories: tree[catName] ? Array.from(tree[catName]).sort() : []
-      }));
+      }))
+      .filter(node => node.name in tree || INITIAL_CATEGORIES.includes(node.name) || node.name in manualSubCategories);
   }, [prompts, categories, manualSubCategories]);
 
   const addCategory = useCallback((newCategory: string) => {
@@ -351,8 +372,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
     await setDoc(newPromptRef, newPromptData);
     setActivePromptId(newPromptData.id);
-    if(isMobile) setOpenMobile(false);
-  }, [user, firestore, view, activeSubCategory, isMobile, setOpenMobile, setActivePromptId]);
+  }, [user, firestore, view, activeSubCategory, setActivePromptId]);
 
   const value: PromptContextType = {
     prompts,
@@ -393,5 +413,3 @@ export function usePrompts() {
   }
   return context;
 }
-
-    
