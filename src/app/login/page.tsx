@@ -12,7 +12,7 @@ import { Logo } from "@/components/icons"
 import { useAuth, useUser } from "@/firebase"
 import { GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "firebase/auth"
 import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import Link from "next/link";
 import { LoginForm } from "@/components/app/login-form";
 import { useToast } from "@/hooks/use-toast";
@@ -26,7 +26,6 @@ export default function LoginPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
-  const [isProcessingRedirect, setIsProcessingRedirect] = useState(true);
 
   useEffect(() => {
     if (!isUserLoading && user) {
@@ -35,17 +34,21 @@ export default function LoginPage() {
   }, [user, isUserLoading, router]);
 
   useEffect(() => {
-    // Handle the redirect result from Google
+    // This effect runs once on mount to check for a redirect result.
+    // The main user state is handled by the onAuthStateChanged listener in the Firebase provider.
     getRedirectResult(auth)
       .then((result) => {
         if (result) {
-          // This means a user signed in. The user object will be updated
-          // by onAuthStateChanged, and the other useEffect will redirect.
+          // A user signed in via redirect.
+          // The onAuthStateChanged listener will soon update the user state,
+          // which will trigger the redirect to the main page.
           toast({
             title: "Signed in!",
             description: "You have been successfully signed in.",
           });
         }
+        // If result is null, it means the user just landed on the page without
+        // coming from a Google sign-in redirect.
       })
       .catch((error) => {
         console.error("Google sign in error", error);
@@ -54,12 +57,8 @@ export default function LoginPage() {
           title: "Sign in failed",
           description: "Could not sign in with Google. Please try again.",
         });
-      })
-      .finally(() => {
-        // We're done checking for a redirect result.
-        setIsProcessingRedirect(false);
       });
-  }, [auth, toast, router]);
+  }, [auth, toast]);
 
 
   const handleGoogleSignIn = () => {
@@ -71,7 +70,7 @@ export default function LoginPage() {
     router.push('/');
   };
 
-  if (isUserLoading || isProcessingRedirect || (!isUserLoading && user)) {
+  if (isUserLoading || (!isUserLoading && user)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <p>Loading...</p>
