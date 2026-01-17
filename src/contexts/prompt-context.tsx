@@ -43,7 +43,7 @@ const GUEST_SUB_CATEGORIES_KEY = 'promptCraftPro_guestSubCategories';
 
 
 export function PromptProvider({ children }: { children: ReactNode }) {
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [activePromptId, setActivePromptId] = useState<string | null>(null);
   const [filterTag, setFilterTag] = useState<string | null>(null);
@@ -52,23 +52,36 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const [view, _setView] = useState<string>('All Prompts');
   const [activeSubCategory, setActiveSubCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   const setView = useCallback((newView: string) => {
     _setView(newView);
     setActiveSubCategory(null);
   }, []);
 
+  // This effect handles loading data and resetting state when the user's authentication state changes.
   useEffect(() => {
+    // While authentication is in progress, clear the state to prevent flashing stale data.
+    if (isUserLoading) {
+      setPrompts([]);
+      setActivePromptId(null);
+      return;
+    }
+
+    // Reset view-related state on any user change (login/logout) to ensure a clean slate.
+    setFilterTag(null);
+    setSearchQuery('');
+    
     let loadedPrompts: Prompt[] = [];
     let loadedCategories: string[] = INITIAL_CATEGORIES;
     let loadedSubCategories: Record<string, string[]> = {};
 
     if (user) {
+      // User is logged in. Load user-specific data.
       // NOTE: In a real app, this would fetch from Firestore.
       loadedPrompts = mockPrompts.map(p => ({...p, userId: user.uid, subCategory: p.subCategory || undefined}));
+      // Categories and subcategories are derived from prompts, no need to load from guest's localStorage.
     } else {
-      // Guest user: load from localStorage
+      // Guest user: load from localStorage.
       try {
         const guestPromptsJson = localStorage.getItem(GUEST_PROMPTS_KEY);
         const guestCategoriesJson = localStorage.getItem(GUEST_CATEGORIES_KEY);
@@ -84,20 +97,13 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       }
     }
     
-    // Auto-delete prompts from trash after 30 days
+    // Auto-delete prompts from trash after 30 days.
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
     const validPrompts = loadedPrompts.filter(p => {
-      if (!p.isDeleted) {
-        return true; // Keep all non-deleted prompts
-      }
-      // If deleted, check the deletion date
-      if (p.deletedAt) {
-        const deletedDate = new Date(p.deletedAt);
-        return deletedDate > thirtyDaysAgo; // Keep if deleted within the last 30 days
-      }
-      // Keep trashed items that don't have a deletion date (for backward compatibility)
+      if (!p.isDeleted) return true;
+      if (p.deletedAt) return new Date(p.deletedAt) > thirtyDaysAgo;
       return true;
     });
 
@@ -107,22 +113,20 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     const promptCategories = [...new Set(validPrompts.map(p => p.category).filter(Boolean) as string[])];
     setCategories([...new Set([...loadedCategories, ...promptCategories, 'Uncategorized'])]);
 
-    if (isInitialLoad && validPrompts.length > 0) {
-      const firstPrompt = validPrompts.find(p => !p.isDeleted);
-      if (firstPrompt) {
-        setActivePromptId(firstPrompt.id);
-        _setView(firstPrompt.category || 'All Prompts');
-      }
-       setIsInitialLoad(false);
-    } else if (isInitialLoad) {
-      setIsInitialLoad(false);
+    // Set the first available prompt as active for the new session.
+    const firstPrompt = validPrompts.find(p => !p.isDeleted);
+    if (firstPrompt) {
+      setActivePromptId(firstPrompt.id);
+      _setView(firstPrompt.category || 'All Prompts');
+    } else {
+      setActivePromptId(null);
+      _setView('All Prompts');
     }
+  }, [user, isUserLoading]);
 
-  }, [user]);
-
-  // Save data to localStorage for guest users
+  // Save data to localStorage for guest users.
   useEffect(() => {
-    if (!user && !isInitialLoad) {
+    if (!isUserLoading && !user) {
       try {
         localStorage.setItem(GUEST_PROMPTS_KEY, JSON.stringify(prompts));
         localStorage.setItem(GUEST_CATEGORIES_KEY, JSON.stringify(categories));
@@ -131,7 +135,8 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         console.error("Failed to save guest data:", error);
       }
     }
-  }, [prompts, categories, manualSubCategories, user, isInitialLoad]);
+  }, [prompts, categories, manualSubCategories, user, isUserLoading]);
+
 
   const categoryTree = useMemo<CategoryNode[]>(() => {
     const tree: { [key: string]: Set<string> } = {};
