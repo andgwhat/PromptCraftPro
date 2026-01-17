@@ -20,7 +20,7 @@ interface PromptContextType {
   setActivePromptId: (id: string | null) => void;
   getPromptById: (id: string) => Prompt | undefined;
   updatePrompt: (updatedPromptData: Partial<Prompt> & { id: string }) => void;
-  createNewPrompt: () => void;
+  createNewPrompt: () => Promise<void>;
   filterTag: string | null;
   setFilterTag: (tag: string | null) => void;
   categories: string[];
@@ -72,55 +72,14 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
   const { data: firestorePrompts, isLoading: promptsLoading } = useCollection<Prompt>(promptsQuery);
 
-  useEffect(() => {
-    if (isUserLoading) return;
-    
-    if (sessionUser?.uid !== user?.uid) {
-        setSessionUser(user);
-        setPrompts([]);
-        setActivePromptId(null);
-        setFilterTag(null);
-        setSearchQuery('');
-        setView('All Prompts');
-        setManualSubCategories({});
-
-        if (user && firestore) {
-            const promptsRef = collection(firestore, "users", user.uid, "prompts");
-            getDocs(query(promptsRef, limit(1))).then(snapshot => {
-                if (snapshot.empty) {
-                    const batch = writeBatch(firestore);
-                    mockPrompts.forEach(p => {
-                        const { id, ...promptData } = p;
-                        const docRef = doc(promptsRef);
-                        batch.set(docRef, {
-                            ...promptData,
-                            id: docRef.id,
-                            userId: user.uid,
-                        });
-                    });
-                    batch.commit();
-                }
-            });
-        }
-    }
-
-    if (user) {
-        if (firestorePrompts) {
-            setPrompts(firestorePrompts);
-            const promptCategories = [...new Set(firestorePrompts.map(p => p.category).filter(Boolean) as string[])];
-            setCategories([...new Set([...INITIAL_CATEGORIES, ...promptCategories, 'Uncategorized'])]);
-        }
-    } else {
-        setPrompts([]);
-        setCategories(INITIAL_CATEGORIES);
-    }
-  }, [user, isUserLoading, firestore, sessionUser, firestorePrompts, setView]);
-
   const displayedPrompts = useMemo(() => {
     if (user && promptsLoading) return null;
-    if (!user) return [];
     
     let filteredPrompts = prompts;
+
+    if (!user) {
+        return [];
+    }
 
     if (view === 'Trash') {
         filteredPrompts = prompts.filter(p => p.isDeleted);
@@ -151,13 +110,86 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
     return filteredPrompts.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [prompts, view, activeSubCategory, filterTag, searchQuery, promptsLoading, user]);
+
+  const updatePrompt = useCallback(async (updatedPromptData: Partial<Prompt> & { id: string }) => {
+    if (!user || !firestore) return;
+    const { id, ...dataToUpdate } = updatedPromptData;
+    const docRef = doc(firestore, 'users', user.uid, 'prompts', id);
+
+    const updatedFields: Record<string, any> = {
+        ...dataToUpdate,
+        updatedAt: new Date().toISOString(),
+    };
+
+    if (updatedPromptData.isDeleted === true) {
+      updatedFields.deletedAt = new Date().toISOString();
+    } else if (updatedPromptData.isDeleted === false) {
+      updatedFields.deletedAt = deleteField();
+    }
+
+    await updateDoc(docRef, updatedFields);
+  }, [user, firestore]);
   
   useEffect(() => {
-    if (!promptsLoading && view !== 'Trash' && (!activePromptId || !prompts.some(p => p.id === activePromptId && !p.isDeleted))) {
-      const firstAvailablePrompt = displayedPrompts?.find(p => !p.isDeleted);
-      setActivePromptId(firstAvailablePrompt?.id || null);
+    if (isUserLoading) return;
+    
+    if (sessionUser?.uid !== user?.uid) {
+        setSessionUser(user);
+        setPrompts([]);
+        setActivePromptId(null);
+        setFilterTag(null);
+        setSearchQuery('');
+        setView('All Prompts');
+        setManualSubCategories({});
+
+        if (user && firestore) {
+            // Data is now handled by useCollection, but we need to seed initial data.
+            const promptsRef = collection(firestore, "users", user.uid, "prompts");
+            getDocs(query(promptsRef, limit(1))).then(snapshot => {
+                if (snapshot.empty) {
+                    const batch = writeBatch(firestore);
+                    mockPrompts.forEach(p => {
+                        const { id, ...promptData } = p;
+                        const docRef = doc(promptsRef);
+                        batch.set(docRef, {
+                            ...promptData,
+                            id: docRef.id,
+                            userId: user.uid,
+                        });
+                    });
+                    batch.commit();
+                }
+            });
+        }
     }
-  }, [displayedPrompts, activePromptId, promptsLoading, view, prompts]);
+
+    if (user) {
+        if (firestorePrompts) {
+            setPrompts(firestorePrompts);
+            const promptCategories = [...new Set(firestorePrompts.map(p => p.category).filter(Boolean) as string[])];
+            setCategories([...new Set([...INITIAL_CATEGORIES, ...promptCategories, 'Uncategorized'])]);
+        }
+    } else {
+        // Guest user
+        setPrompts([]);
+        setCategories(INITIAL_CATEGORIES);
+    }
+  }, [user, isUserLoading, firestore, sessionUser, firestorePrompts, setView]);
+  
+  useEffect(() => {
+    if (!promptsLoading && !isMobile) {
+      const activePromptExistsAndVisible = displayedPrompts?.some(p => p.id === activePromptId);
+      if (!activePromptExistsAndVisible) {
+        setActivePromptId(displayedPrompts?.[0]?.id || null);
+      }
+    }
+
+    // Handle prompt deletion selection
+    if (updatePrompt && activePromptId && !prompts.some(p => p.id === activePromptId)) {
+        const nextPrompt = displayedPrompts?.find(p => p.id !== activePromptId);
+        setActivePromptId(nextPrompt?.id || null);
+    }
+  }, [displayedPrompts, activePromptId, promptsLoading, isMobile, prompts, updatePrompt]);
 
 
   const categoryTree = useMemo<CategoryNode[]>(() => {
@@ -220,8 +252,6 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     const batch = writeBatch(firestore);
     const promptsRef = collection(firestore, 'users', user.uid, 'prompts');
 
-    const newPromptsForCategorization: Prompt[] = [];
-
     importedPrompts.forEach(p => {
       const docRef = doc(promptsRef);
       const newPrompt: Prompt = {
@@ -233,7 +263,6 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         updatedAt: new Date().toISOString(),
       };
       batch.set(docRef, newPrompt);
-      newPromptsForCategorization.push(newPrompt);
     });
     
     await batch.commit();
@@ -242,25 +271,6 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
   const getPromptById = useCallback((id: string) => prompts.find(p => p.id === id), [prompts]);
 
-  const updatePrompt = useCallback(async (updatedPromptData: Partial<Prompt> & { id: string }) => {
-    if (!user || !firestore) return;
-    const { id, ...dataToUpdate } = updatedPromptData;
-    const docRef = doc(firestore, 'users', user.uid, 'prompts', id);
-
-    const updatedFields: Record<string, any> = {
-        ...dataToUpdate,
-        updatedAt: new Date().toISOString(),
-    };
-
-    if (updatedPromptData.isDeleted === true) {
-      updatedFields.deletedAt = new Date().toISOString();
-    } else if (updatedPromptData.isDeleted === false) {
-      updatedFields.deletedAt = deleteField();
-    }
-
-    await updateDoc(docRef, updatedFields);
-  }, [user, firestore]);
-  
   const createNewPrompt = useCallback(async () => {
     if (!user || !firestore) {
       return;

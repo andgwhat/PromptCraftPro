@@ -29,6 +29,7 @@ import {
   SidebarGroupLabel,
   SidebarSeparator,
   SidebarMenuAction,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import {
   DropdownMenu,
@@ -113,6 +114,7 @@ function SortableMenuItem({ id, children }: { id: string; children: React.ReactN
 
 export function AppSidebar() {
   const { createNewPrompt, setView, view, categories, addCategory, setCategories, displayedPrompts, categoryTree, activeSubCategory, setActiveSubCategory, addSubCategory, prompts, addImportedPrompts } = usePrompts();
+  const { isMobile, setOpenMobile } = useSidebar();
   const [newCategory, setNewCategory] = useState("");
   const [newSubCategoryName, setNewSubCategoryName] = useState("");
   const [isMounted, setIsMounted] = useState(false);
@@ -122,6 +124,13 @@ export function AppSidebar() {
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  const handleCreateNewPrompt = async () => {
+    await createNewPrompt();
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  };
 
   const handleImportClick = () => {
     fileInputRef.current?.click();
@@ -176,7 +185,7 @@ export function AppSidebar() {
     reader.readAsArrayBuffer(file);
   };
 
-  const generateAndDownloadExcel = (promptsToExport: Prompt[], fileName: string) => {
+  const generateAndDownloadExcel = (promptsToExport: Prompt[] | null, fileName: string) => {
     if (!promptsToExport || promptsToExport.length === 0) {
       toast({
         title: 'No Prompts to Export',
@@ -304,7 +313,7 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent className="p-2 flex-col flex gap-4">
         <div className="space-y-2">
-        <Button onClick={createNewPrompt} className="w-full justify-start bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
+        <Button onClick={handleCreateNewPrompt} className="w-full justify-start bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
               <PlusCircle className="mr-2 h-4 w-4" />
               New Prompt
           </Button>
