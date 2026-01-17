@@ -9,11 +9,11 @@ import {
 } from '@/components/ui/breadcrumb';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { usePrompts } from '@/contexts/prompt-context';
-import { Star } from 'lucide-react';
+import { ArrowLeft, Star } from 'lucide-react';
 import { Button } from '../ui/button';
 
 export function Header() {
-    const { activePromptId, getPromptById, updatePrompt } = usePrompts();
+    const { activePromptId, getPromptById, updatePrompt, setActivePromptId } = usePrompts();
     const prompt = activePromptId ? getPromptById(activePromptId) : null;
 
     const handleFavoriteToggle = (e: React.MouseEvent) => {
@@ -27,6 +27,12 @@ export function Header() {
   return (
     <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
       <SidebarTrigger className="md:hidden" />
+      {/* Back button for mobile */}
+      {activePromptId && (
+        <Button variant="ghost" size="icon" className="md:hidden h-8 w-8" onClick={() => setActivePromptId(null)}>
+            <ArrowLeft className="h-4 w-4" />
+        </Button>
+      )}
       <Breadcrumb className="hidden md:flex">
         <BreadcrumbList>
           <BreadcrumbItem>

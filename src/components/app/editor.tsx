@@ -34,18 +34,19 @@ import { Textarea } from '@/components/ui/textarea';
 import { getTagsForPrompt, refinePrompt } from '@/app/actions';
 import { usePrompts } from '@/contexts/prompt-context';
 import { useToast } from '@/hooks/use-toast';
-import { Copy, History, Loader2, PenSquare, Save, Sparkles, Trash, X } from 'lucide-react';
+import { Copy, History, Loader2, PenSquare, Save, Sparkles, Trash, X, PlusCircle } from 'lucide-react';
 import { useEffect, useState, useTransition, useMemo } from 'react';
 
 
 export function Editor() {
-  const { activePromptId, getPromptById, updatePrompt, categories, view, categoryTree } = usePrompts();
+  const { activePromptId, getPromptById, updatePrompt, categories, view, categoryTree, addSubCategory } = usePrompts();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [currentCategory, setCurrentCategory] = useState<string | undefined>(undefined);
   const [currentSubCategory, setCurrentSubCategory] = useState<string | undefined>(undefined);
+  const [newSubCategoryName, setNewSubCategoryName] = useState("");
 
 
   const [isRefining, startRefining] = useTransition();
@@ -223,7 +224,7 @@ export function Editor() {
   if (!activePromptId || !prompt) {
     return (
       <div className="flex h-full items-center justify-center bg-card">
-        <div className="text-center text-muted-foreground">
+        <div className="text-center text-muted-foreground hidden md:block">
           <p>Select a prompt to start editing or create a new one.</p>
         </div>
       </div>
