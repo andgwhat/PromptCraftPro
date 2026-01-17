@@ -83,14 +83,31 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       }
     }
     
-    setPrompts(loadedPrompts);
+    // Auto-delete prompts from trash after 30 days
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const validPrompts = loadedPrompts.filter(p => {
+      if (!p.isDeleted) {
+        return true; // Keep all non-deleted prompts
+      }
+      // If deleted, check the deletion date
+      if (p.deletedAt) {
+        const deletedDate = new Date(p.deletedAt);
+        return deletedDate > thirtyDaysAgo; // Keep if deleted within the last 30 days
+      }
+      // Keep trashed items that don't have a deletion date (for backward compatibility)
+      return true;
+    });
+
+    setPrompts(validPrompts);
     setManualSubCategories(loadedSubCategories);
 
-    const promptCategories = [...new Set(loadedPrompts.map(p => p.category).filter(Boolean) as string[])];
+    const promptCategories = [...new Set(validPrompts.map(p => p.category).filter(Boolean) as string[])];
     setCategories([...new Set([...loadedCategories, ...promptCategories, 'Uncategorized'])]);
 
-    if (isInitialLoad && loadedPrompts.length > 0) {
-      const firstPrompt = loadedPrompts.find(p => !p.isDeleted);
+    if (isInitialLoad && validPrompts.length > 0) {
+      const firstPrompt = validPrompts.find(p => !p.isDeleted);
       if (firstPrompt) {
         setActivePromptId(firstPrompt.id);
         _setView(firstPrompt.category || 'All Prompts');
@@ -173,9 +190,25 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
   const updatePrompt = useCallback((updatedPromptData: Partial<Prompt> & { id: string }) => {
     setPrompts(prevPrompts => {
-        const newPrompts = prevPrompts.map(p =>
-            p.id === updatedPromptData.id ? { ...p, ...updatedPromptData, updatedAt: new Date().toISOString() } : p
-        );
+        const newPrompts = prevPrompts.map(p => {
+            if (p.id === updatedPromptData.id) {
+                const updatedFields: Partial<Prompt> = { ...updatedPromptData };
+
+                // Set/unset deletedAt when deletion status changes
+                if (updatedPromptData.isDeleted === true && !p.isDeleted) {
+                    updatedFields.deletedAt = new Date().toISOString();
+                } else if (updatedPromptData.isDeleted === false && p.isDeleted) {
+                    updatedFields.deletedAt = undefined;
+                }
+
+                return { 
+                    ...p, 
+                    ...updatedFields, 
+                    updatedAt: new Date().toISOString() 
+                };
+            }
+            return p;
+        });
 
         if (updatedPromptData.isDeleted && activePromptId === updatedPromptData.id) {
             const nextPromptToShow = newPrompts.find(p => !p.isDeleted);

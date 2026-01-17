@@ -21,6 +21,7 @@ export interface Prompt {
   tags: string[];
   isFavorite: boolean;
   isDeleted: boolean;
+  deletedAt?: string;
   isTemplate: boolean;
   userId?: string;
   versions: PromptVersion[];
