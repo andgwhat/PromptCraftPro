@@ -194,7 +194,7 @@ export function AppSidebar() {
               <PlusCircle className="mr-2 h-4 w-4" />
               New Prompt
           </Button>
-          <Button onClick={handleExport} variant="ghost" className="w-full border border-sidebar-border text-sidebar-foreground hover:bg-sidebar-accent">
+          <Button onClick={handleExport} variant="ghost" className="w-full border border-sidebar-border bg-sidebar text-sidebar-foreground hover:bg-sidebar-accent">
             <Download className="mr-2 h-4 w-4" />
             Export to Excel
           </Button>
@@ -224,24 +224,26 @@ export function AppSidebar() {
         <SidebarGroup className="p-0">
             <SidebarGroupLabel className="flex justify-between items-center px-2 text-xs font-normal text-sidebar-foreground/70">
                 <span>CATEGORIES</span>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <button><PlusCircle className="h-4 w-4"/></button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Add New Category</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Enter a name for your new category.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <Input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="Category Name" />
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleAddCategory}>Add</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                {isMounted && (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <button><PlusCircle className="h-4 w-4"/></button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Add New Category</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Enter a name for your new category.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <Input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="Category Name" />
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleAddCategory}>Add</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                )}
             </SidebarGroupLabel>
             <SidebarMenu>
                 <SidebarMenuItem>
