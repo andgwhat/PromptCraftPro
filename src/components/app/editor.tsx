@@ -11,9 +11,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Sparkles, Tags, X, Star } from 'lucide-react';
+import { Loader2, Sparkles, Tags, X, Star, Trash2 } from 'lucide-react';
 import { useEffect, useState, useTransition } from 'react';
 import { usePrompts } from '@/contexts/prompt-context';
 import { getTagsForPrompt, refinePrompt } from '@/app/actions';
@@ -24,9 +24,20 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+  } from '@/components/ui/alert-dialog';
 
 export function Editor() {
-  const { activePromptId, getPromptById, updatePrompt } = usePrompts();
+  const { activePromptId, getPromptById, updatePrompt, setActivePromptId } = usePrompts();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tags, setTags] = useState<string[]>([]);
@@ -112,6 +123,17 @@ export function Editor() {
     });
   };
 
+  const handleDelete = () => {
+    if (activePromptId) {
+      updatePrompt({ id: activePromptId, isDeleted: true });
+      toast({
+        title: 'Prompt Deleted',
+        description: `"${title}" has been moved to the trash.`,
+      });
+      setActivePromptId(null);
+    }
+  };
+
   if (!activePromptId) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -194,9 +216,34 @@ export function Editor() {
                     </Tabs>
                 </CardContent>
                 <CardFooter className="flex justify-between border-t px-6 py-4">
-                    <Button variant="ghost" size="icon" onClick={() => setIsFavorite(!isFavorite)}>
-                        <Star className={`h-5 w-5 ${isFavorite ? 'text-yellow-400 fill-yellow-400' : 'text-muted-foreground'}`}/>
-                    </Button>
+                    <div className="flex items-center gap-1">
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10 hover:text-destructive">
+                                    <Trash2 className="h-5 w-5" />
+                                    <span className="sr-only">Delete</span>
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This will move the prompt &quot;{title}&quot; to the trash. You can restore it later.
+                                </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleDelete} className={buttonVariants({ variant: "destructive" })}>
+                                    Delete
+                                </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                        <Button variant="ghost" size="icon" onClick={() => setIsFavorite(!isFavorite)}>
+                            <Star className={`h-5 w-5 ${isFavorite ? 'text-yellow-400 fill-yellow-400' : 'text-muted-foreground'}`}/>
+                            <span className="sr-only">Favorite</span>
+                        </Button>
+                    </div>
                     <Button onClick={handleSave}>Save</Button>
                 </CardFooter>
             </Card>
