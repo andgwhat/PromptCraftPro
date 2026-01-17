@@ -241,20 +241,21 @@ export function Editor() {
                     onBlur={handleSave}
                     className="text-xl font-semibold border-0 shadow-none p-0 focus-visible:ring-0 h-auto"
                 />
-                <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 flex-wrap">
+                <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground mt-1">
                     <Select value={currentCategory} onValueChange={handleCategoryChange}>
-                        <SelectTrigger className="w-auto h-auto p-0 border-0 bg-transparent focus:ring-0 focus:ring-offset-0 gap-1">
+                        <SelectTrigger className="w-auto h-auto p-0 border-0 bg-transparent hover:text-foreground focus:ring-0 focus:ring-offset-0 gap-1 transition-colors">
                             <SelectValue placeholder="Select category" />
                         </SelectTrigger>
                         <SelectContent>
                             {categories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                    {currentCategory && (
+
+                    {(currentCategory && subCategoryOptions.length > 0) && (
                         <>
-                            <span>/</span>
+                            <span className="text-muted-foreground/50">/</span>
                             <Select value={currentSubCategory} onValueChange={handleSubCategoryChange}>
-                                <SelectTrigger className="w-auto h-auto p-0 border-0 bg-transparent focus:ring-0 focus:ring-offset-0 gap-1">
+                                <SelectTrigger className="w-auto h-auto p-0 border-0 bg-transparent hover:text-foreground focus:ring-0 focus:ring-offset-0 gap-1 transition-colors">
                                     <SelectValue placeholder="Select sub-category" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -263,7 +264,8 @@ export function Editor() {
                             </Select>
                         </>
                     )}
-                    <span>|</span>
+
+                    <span className="text-muted-foreground/50 mx-1">•</span>
                     <span>{content.length} chars</span>
                 </div>
             </div>
