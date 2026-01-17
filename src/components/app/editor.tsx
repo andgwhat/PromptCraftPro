@@ -14,8 +14,9 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs';
-import { Separator } from '../ui/separator';
-import { Input } from '../ui/input';
+import { Separator } from '@/components/ui/separator';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 export function Editor() {
   const { activePromptId, getPromptById, updatePrompt } = usePrompts();
