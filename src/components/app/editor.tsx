@@ -3,7 +3,7 @@
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Sparkles, X, Copy, History, PenSquare, Save } from 'lucide-react';
+import { Loader2, Sparkles, X, Copy, History, PenSquare, Save, Trash } from 'lucide-react';
 import { useEffect, useState, useTransition } from 'react';
 import { usePrompts } from '@/contexts/prompt-context';
 import { refinePrompt } from '@/app/actions';
@@ -24,9 +24,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
 
 export function Editor() {
-  const { activePromptId, getPromptById, updatePrompt, categories } = usePrompts();
+  const { activePromptId, getPromptById, updatePrompt, categories, view } = usePrompts();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tags, setTags] = useState<string[]>([]);
@@ -77,6 +89,33 @@ export function Editor() {
   
   const removeTag = (tagToRemove: string) => {
     setTags(tags.filter(tag => tag !== tagToRemove));
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(content);
+    toast({
+      title: 'Prompt Copied!',
+      description: 'The prompt content has been copied to your clipboard.',
+    });
+  };
+
+  const handleDelete = () => {
+    if (activePromptId) {
+      updatePrompt({ id: activePromptId, isDeleted: true });
+      toast({
+        title: 'Prompt Moved to Trash',
+      });
+    }
+  };
+
+  const handleSaveAsTemplate = () => {
+    if (activePromptId) {
+      updatePrompt({ id: activePromptId, isTemplate: true });
+      toast({
+        title: 'Saved as Template',
+        description: 'This prompt can now be reused from the templates section.',
+      });
+    }
   };
   
   const handleRefine = () => {
@@ -136,9 +175,35 @@ export function Editor() {
                     {isRefining ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                     AI Refactor
                 </Button>
-                <Button variant="outline">Save as Template</Button>
+                <Button variant="outline" onClick={handleSaveAsTemplate}>Save as Template</Button>
                 <Separator orientation="vertical" className="h-6 mx-2" />
-                <Button variant="ghost" size="icon" onClick={() => navigator.clipboard.writeText(content)}><Copy className="h-4 w-4"/></Button>
+                <Button variant="ghost" size="icon" onClick={handleCopy}><Copy className="h-4 w-4"/></Button>
+                {view !== 'Trash' && (
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="hover:text-destructive">
+                                <Trash className="h-4 w-4" />
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This will move the prompt to the trash. You can restore it later.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                    onClick={handleDelete}
+                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                >
+                                    Delete
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                )}
             </div>
         </div>
         <Tabs defaultValue="editor" className="flex-1 flex flex-col">

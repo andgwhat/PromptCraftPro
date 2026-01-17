@@ -7,10 +7,11 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 
 export function PromptListColumn() {
-  const { filterTag, setFilterTag } = usePrompts();
+  const { filterTag, setFilterTag, view } = usePrompts();
   return (
     <div className="flex h-full flex-col border-r bg-background">
-      <div className="p-4 border-b space-y-2">
+      <div className="p-4 border-b space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight">{view}</h2>
         <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input

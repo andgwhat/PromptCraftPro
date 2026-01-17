@@ -29,9 +29,47 @@ import { Logo } from '@/components/icons';
 import { UserNav } from './user-nav';
 import { usePrompts } from '@/contexts/prompt-context';
 import { Button } from '../ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Input } from "../ui/input";
+import { useState } from "react";
 
 export function AppSidebar() {
-  const { createNewPrompt } = usePrompts();
+  const { createNewPrompt, setView, view, categories, addCategory } = usePrompts();
+  const [newCategory, setNewCategory] = useState("");
+
+  const handleAddCategory = () => {
+    if (newCategory.trim()) {
+      addCategory(newCategory.trim());
+      setNewCategory("");
+    }
+  };
+
+  const categoryIcons: { [key: string]: React.ReactNode } = {
+    "All Prompts": <Menu />,
+    "Marketing": <ShoppingBasket />,
+    "Code": <Code2 />,
+    "Image Generation": <ImageIcon />,
+    "Writing": <PenSquare />,
+    "SEO": <LineChart />,
+    "Productivity": <SlidersHorizontal />,
+    "Other": <MoreHorizontal />,
+    "Uncategorized": <MoreHorizontal />,
+  };
+
+  const getCategoryIcon = (category: string) => {
+    return categoryIcons[category] || <MoreHorizontal />;
+  }
+
   return (
     <Sidebar>
       <SidebarHeader>
@@ -49,7 +87,7 @@ export function AppSidebar() {
             <SidebarGroupLabel className="px-2 text-xs font-normal text-sidebar-foreground/70">WORKSPACE</SidebarGroupLabel>
             <SidebarMenu>
                 <SidebarMenuItem>
-                <SidebarMenuButton size="sm">
+                <SidebarMenuButton size="sm" onClick={() => setView('Favorites')} isActive={view === 'Favorites'}>
                     <Star />
                     Favorites
                 </SidebarMenuButton>
@@ -60,7 +98,7 @@ export function AppSidebar() {
             <SidebarGroupLabel className="px-2 text-xs font-normal text-sidebar-foreground/70">TEMPLATES</SidebarGroupLabel>
             <SidebarMenu>
                 <SidebarMenuItem>
-                <SidebarMenuButton size="sm">
+                <SidebarMenuButton size="sm" onClick={() => alert('Viewing all templates is not yet implemented.')}>
                     <LayoutGrid />
                     All Templates
                 </SidebarMenuButton>
@@ -70,55 +108,44 @@ export function AppSidebar() {
         <SidebarGroup className="p-0">
             <SidebarGroupLabel className="flex justify-between items-center px-2 text-xs font-normal text-sidebar-foreground/70">
                 <span>CATEGORIES</span>
-                <button><PlusCircle className="h-4 w-4"/></button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <button><PlusCircle className="h-4 w-4"/></button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Add New Category</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Enter a name for your new category.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <Input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="Category Name" />
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleAddCategory}>Add</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
             </SidebarGroupLabel>
             <SidebarMenu>
                 <SidebarMenuItem>
-                    <SidebarMenuButton size="sm" isActive>
+                    <SidebarMenuButton size="sm" isActive={view === 'All Prompts'} onClick={() => setView('All Prompts')}>
                         <Menu />
                         All Prompts
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton size="sm">
-                        <ShoppingBasket />
-                        Marketing
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton size="sm">
-                        <Code2 />
-                        Code
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
+                {categories.filter(cat => cat !== 'Uncategorized').map(category => (
+                    <SidebarMenuItem key={category}>
+                        <SidebarMenuButton size="sm" isActive={view === category} onClick={() => setView(category)}>
+                            {getCategoryIcon(category)}
+                            {category}
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                ))}
                  <SidebarMenuItem>
-                    <SidebarMenuButton size="sm">
-                        <ImageIcon />
-                        Image Generation
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                 <SidebarMenuItem>
-                    <SidebarMenuButton size="sm">
-                        <PenSquare />
-                        Writing
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                 <SidebarMenuItem>
-                    <SidebarMenuButton size="sm">
-                        <LineChart />
-                        SEO
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton size="sm">
-                        <SlidersHorizontal />
-                        Productivity
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton size="sm">
-                        <MoreHorizontal />
-                        Other
+                    <SidebarMenuButton size="sm" isActive={view === 'Uncategorized'} onClick={() => setView('Uncategorized')}>
+                        {getCategoryIcon('Uncategorized')}
+                        Uncategorized
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
@@ -127,7 +154,7 @@ export function AppSidebar() {
       <SidebarFooter>
          <SidebarMenu>
             <SidebarMenuItem>
-                <SidebarMenuButton size="sm">
+                <SidebarMenuButton size="sm" onClick={() => setView('Trash')} isActive={view === 'Trash'}>
                     <Trash2 />
                     Trash
                 </SidebarMenuButton>

@@ -10,21 +10,23 @@ import { usePrompts } from '@/contexts/prompt-context';
 import { Badge } from '../ui/badge';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { Star, Trash2 } from 'lucide-react';
+import { Star, Undo2 } from 'lucide-react';
 import { Button } from '../ui/button';
 
 export function PromptList() {
-  const { prompts, activePromptId, setActivePromptId, updatePrompt, filterTag, setFilterTag } = usePrompts();
-  
-  const nonDeletedPrompts = prompts.filter(p => !p.isDeleted);
-  const filteredPrompts = filterTag 
-    ? nonDeletedPrompts.filter(p => p.tags.includes(filterTag)) 
-    : nonDeletedPrompts;
+  const { displayedPrompts, activePromptId, setActivePromptId, updatePrompt, setFilterTag, view } = usePrompts();
 
+  if (displayedPrompts === null) {
+    return <div className="p-4 text-center text-sm text-muted-foreground">Loading prompts...</div>;
+  }
+
+  if (displayedPrompts.length === 0) {
+    return <div className="p-4 text-center text-sm text-muted-foreground">No prompts found.</div>;
+  }
 
   return (
     <div className="p-2 space-y-2">
-        {filteredPrompts.map((prompt) => (
+        {displayedPrompts.map((prompt) => (
             <Card 
                 key={prompt.id} 
                 className={cn(
@@ -46,28 +48,33 @@ export function PromptList() {
                             <span>{formatDistanceToNow(new Date(prompt.updatedAt), { addSuffix: true })}</span>
                         </div>
                         <div className="flex items-center gap-1">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    updatePrompt({ id: prompt.id, isFavorite: !prompt.isFavorite });
-                                }}
-                            >
-                                <Star className={cn('h-4 w-4', prompt.isFavorite ? 'fill-yellow-400 text-yellow-500' : '')} />
-                            </Button>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 hover:text-destructive"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    updatePrompt({ id: prompt.id, isDeleted: true });
-                                }}
-                            >
-                                <Trash2 className="h-4 w-4" />
-                            </Button>
+                            {view !== 'Trash' && (
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-6 w-6"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        updatePrompt({ id: prompt.id, isFavorite: !prompt.isFavorite });
+                                    }}
+                                >
+                                    <Star className={cn('h-4 w-4', prompt.isFavorite ? 'fill-yellow-400 text-yellow-500' : '')} />
+                                </Button>
+                            )}
+                             {view === 'Trash' && (
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-6 w-6"
+                                    title="Restore prompt"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        updatePrompt({ id: prompt.id, isDeleted: false });
+                                    }}
+                                >
+                                    <Undo2 className="h-4 w-4" />
+                                </Button>
+                            )}
                         </div>
                     </div>
                     {prompt.tags && prompt.tags.length > 0 && (
