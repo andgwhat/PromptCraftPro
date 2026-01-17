@@ -248,16 +248,16 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent className="p-2 flex-col flex gap-4">
         <div className="space-y-2">
-          <Button onClick={createNewPrompt} className="w-full bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
+        <Button onClick={createNewPrompt} className="w-full justify-start bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
               <PlusCircle className="mr-2 h-4 w-4" />
               New Prompt
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button className="w-full justify-between bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
+            <Button variant="outline" className="w-full justify-between border-sidebar-border bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent/80">
                 <div className="flex items-center gap-2">
                   <Download className="h-4 w-4" />
-                  Export...
+                  <span>Export to Excel...</span>
                 </div>
                 <ChevronDown className="h-4 w-4" />
               </Button>
@@ -383,9 +383,9 @@ export function AppSidebar() {
                               <Collapsible>
                                 <CollapsibleTrigger asChild className="w-full">
                                     <SidebarMenuButton size="sm" isActive={view === categoryNode.name && !activeSubCategory} onClick={() => setView(categoryNode.name)} className="justify-between pr-8">
-                                      <div className="flex items-center gap-2">
+                                      <div className="flex items-center gap-2 min-w-0">
                                         {getCategoryIcon(categoryNode.name)}
-                                        <span>{categoryNode.name}</span>
+                                        <span className="truncate">{categoryNode.name}</span>
                                       </div>
                                       <ChevronRight className="h-4 w-4 shrink-0 transition-transform duration-200 data-[state=open]:rotate-90" />
                                     </SidebarMenuButton>
@@ -413,7 +413,7 @@ export function AppSidebar() {
                             ) : (
                               <SidebarMenuButton size="sm" isActive={view === categoryNode.name && !activeSubCategory} onClick={() => setView(categoryNode.name)} className="pr-8">
                                 {getCategoryIcon(categoryNode.name)}
-                                {categoryNode.name}
+                                <span className="truncate">{categoryNode.name}</span>
                               </SidebarMenuButton>
                             )}
                              <AlertDialog onOpenChange={() => setNewSubCategoryName('')}>
