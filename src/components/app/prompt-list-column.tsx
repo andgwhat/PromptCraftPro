@@ -7,7 +7,7 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 
 export function PromptListColumn() {
-  const { filterTag, setFilterTag, view } = usePrompts();
+  const { filterTag, setFilterTag, view, searchQuery, setSearchQuery } = usePrompts();
   return (
     <div className="flex h-full flex-col border-r bg-background">
       <div className="p-4 border-b space-y-4">
@@ -17,6 +17,8 @@ export function PromptListColumn() {
             <Input
               placeholder="Search prompts..."
               className="w-full rounded-md pl-8 bg-card"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
             />
         </div>
         {filterTag && (

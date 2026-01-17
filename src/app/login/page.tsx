@@ -55,7 +55,7 @@ export default function LoginPage() {
             <div className="flex justify-center mb-4">
                 <Logo className="w-12 h-12 text-primary" />
             </div>
-            <CardTitle className="text-2xl">Welcome to PromptCraft</CardTitle>
+            <CardTitle className="text-2xl">Welcome to Prompt Craft Pro</CardTitle>
             <CardDescription>
                 Sign in with your Google account to continue.
             </CardDescription>

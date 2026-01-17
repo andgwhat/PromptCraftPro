@@ -17,7 +17,7 @@ const AiAutoTagPromptInputSchema = z.object({
 export type AiAutoTagPromptInput = z.infer<typeof AiAutoTagPromptInputSchema>;
 
 const AiAutoTagPromptOutputSchema = z.object({
-  tags: z.array(z.string()).describe('An array of tags generated for the prompt.'),
+  tags: z.array(z.string()).describe('An array of 3-5 relevant tags for the prompt.'),
 });
 export type AiAutoTagPromptOutput = z.infer<typeof AiAutoTagPromptOutputSchema>;
 
@@ -29,11 +29,15 @@ const prompt = ai.definePrompt({
   name: 'aiAutoTagPromptPrompt',
   input: {schema: AiAutoTagPromptInputSchema},
   output: {schema: AiAutoTagPromptOutputSchema},
-  prompt: `You are an AI expert in prompt categorization. Your job is to analyze the content of a prompt and suggest relevant tags.
+  prompt: `You are an AI expert in prompt categorization. Your task is to analyze the content of a user's prompt and suggest 3 to 5 relevant tags. The tags should be lowercase and consist of a single word or a two-word phrase.
 
-Analyze the following prompt content and generate a JSON array of tags that best describe the prompt. Return ONLY the JSON array.
+Analyze the following prompt content and generate a JSON object with a "tags" key containing an array of strings.
 
-Prompt Content: {{{promptContent}}}`,
+Prompt Content:
+\`\`\`
+{{{promptContent}}}
+\`\`\`
+`,
 });
 
 const aiAutoTagPromptFlow = ai.defineFlow(

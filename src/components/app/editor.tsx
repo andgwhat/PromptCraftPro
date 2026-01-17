@@ -1,29 +1,5 @@
 'use client';
 
-import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Loader2, Sparkles, X, Copy, History, PenSquare, Save, Trash } from 'lucide-react';
-import { useEffect, useState, useTransition } from 'react';
-import { usePrompts } from '@/contexts/prompt-context';
-import { refinePrompt } from '@/app/actions';
-import { useToast } from '@/hooks/use-toast';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs';
-import { Separator } from '@/components/ui/separator';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,6 +11,30 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from "@/components/ui/select";
+import { Separator } from '@/components/ui/separator';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { getTagsForPrompt, refinePrompt } from '@/app/actions';
+import { usePrompts } from '@/contexts/prompt-context';
+import { useToast } from '@/hooks/use-toast';
+import { Copy, History, Loader2, PenSquare, Save, Sparkles, Trash, X } from 'lucide-react';
+import { useEffect, useState, useTransition } from 'react';
 
 
 export function Editor() {
@@ -45,6 +45,7 @@ export function Editor() {
   const [tagInput, setTagInput] = useState('');
 
   const [isRefining, startRefining] = useTransition();
+  const [isAutoTagging, startAutoTagging] = useTransition();
   const { toast } = useToast();
 
   const prompt = activePromptId ? getPromptById(activePromptId) : null;
@@ -137,6 +138,47 @@ export function Editor() {
     });
   };
 
+  const handleAutoTag = () => {
+    startAutoTagging(async () => {
+        if (!content) {
+            toast({
+                title: 'Cannot generate tags',
+                description: 'Prompt content is empty.',
+                variant: 'destructive',
+            });
+            return;
+        }
+        try {
+            const result = await getTagsForPrompt({ promptContent: content });
+            if (result.tags && result.tags.length > 0) {
+                const newTags = result.tags.filter(t => !tags.includes(t));
+                if (newTags.length > 0) {
+                    setTags(prevTags => [...prevTags, ...newTags]);
+                    toast({
+                        title: 'Tags generated!',
+                        description: `Added tags: ${newTags.join(', ')}`,
+                    });
+                } else {
+                     toast({
+                        title: 'No new tags generated.',
+                        description: 'AI analysis did not suggest any tags you don\'t already have.'
+                    });
+                }
+            } else {
+                 toast({
+                    title: 'No tags generated.',
+                });
+            }
+        } catch (error) {
+            toast({
+                title: 'Error generating tags',
+                description: 'An unexpected error occurred.',
+                variant: 'destructive',
+            });
+        }
+    });
+};
+
   if (!activePromptId || !prompt) {
     return (
       <div className="flex h-full items-center justify-center bg-card">
@@ -228,7 +270,13 @@ export function Editor() {
         </Tabs>
        <div className="border-t p-4 flex justify-between items-end">
             <div className="w-full max-w-md space-y-2">
-                <Label htmlFor="tags">Tags</Label>
+                <div className="flex items-center justify-between">
+                    <Label htmlFor="tags">Tags</Label>
+                    <Button variant="ghost" size="sm" onClick={handleAutoTag} disabled={isAutoTagging}>
+                        {isAutoTagging ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                        Auto-tag
+                    </Button>
+                </div>
                 <div className="flex flex-wrap gap-2">
                 {tags.map((tag) => (
                     <Badge key={tag} variant="secondary" className="gap-1">

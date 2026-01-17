@@ -75,7 +75,7 @@ export function AppSidebar() {
       <SidebarHeader>
         <div className="flex items-center gap-2">
           <Logo className="size-7 text-sidebar-primary" />
-          <span className="text-lg font-semibold">PromptMaster</span>
+          <span className="text-lg font-semibold">Prompt Craft Pro</span>
         </div>
       </SidebarHeader>
       <SidebarContent className="p-2 flex-col flex gap-4">

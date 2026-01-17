@@ -5,7 +5,7 @@ import { PromptProvider } from '@/contexts/prompt-context';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
-  title: 'PromptMaster',
+  title: 'Prompt Craft Pro',
   description: 'The ultimate platform for prompt engineering and management.',
 };
 

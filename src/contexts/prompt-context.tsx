@@ -19,6 +19,8 @@ interface PromptContextType {
   addCategory: (category: string) => void;
   view: string;
   setView: (view: string) => void;
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
 }
 
 const PromptContext = createContext<PromptContextType | undefined>(undefined);
@@ -32,6 +34,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const [filterTag, setFilterTag] = useState<string | null>(null);
   const [categories, setCategories] = useState<string[]>(INITIAL_CATEGORIES);
   const [view, setView] = useState<string>('All Prompts');
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     if (user) {
@@ -111,12 +114,19 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         }
     }
 
+    if (searchQuery) {
+        filteredPrompts = filteredPrompts.filter(p => 
+            p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            p.content.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+    }
+
     if (filterTag) {
         return filteredPrompts.filter(p => p.tags.includes(filterTag));
     }
 
     return filteredPrompts;
-  }, [prompts, view, filterTag]);
+  }, [prompts, view, filterTag, searchQuery]);
 
 
   const value = {
@@ -133,6 +143,8 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     addCategory,
     view,
     setView,
+    searchQuery,
+    setSearchQuery,
   };
 
   return (
