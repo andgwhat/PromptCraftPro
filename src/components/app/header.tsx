@@ -9,8 +9,9 @@ import {
 } from '@/components/ui/breadcrumb';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { usePrompts } from '@/contexts/prompt-context';
-import { ArrowLeft, Star } from 'lucide-react';
+import { ArrowLeft, LayoutGrid, Star } from 'lucide-react';
 import { Button } from '../ui/button';
+import { cn } from '@/lib/utils';
 
 export function Header() {
     const { activePromptId, getPromptById, updatePrompt, setActivePromptId } = usePrompts();
@@ -23,6 +24,14 @@ export function Header() {
             updatePrompt({ id: prompt.id, isFavorite: !prompt.isFavorite });
         }
     }
+
+    const handleTemplateToggle = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (prompt) {
+            updatePrompt({ id: prompt.id, isTemplate: !prompt.isTemplate });
+        }
+    };
 
   return (
     <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
@@ -66,10 +75,16 @@ export function Header() {
       </Breadcrumb>
       <div className="ml-auto flex items-center gap-2">
         {prompt && (
-            <Button variant="outline" size="icon" className="h-8 w-8" onClick={handleFavoriteToggle}>
-                <Star className={`h-4 w-4 ${prompt.isFavorite ? 'fill-yellow-400 text-yellow-400' : ''}`}/>
-                <span className="sr-only">Favorite</span>
-            </Button>
+            <>
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={handleTemplateToggle}>
+                    <LayoutGrid className={cn('h-4 w-4', prompt.isTemplate ? 'text-primary' : 'text-muted-foreground/50')} />
+                    <span className="sr-only">Toggle Template</span>
+                </Button>
+                <Button variant="outline" size="icon" className="h-8 w-8" onClick={handleFavoriteToggle}>
+                    <Star className={cn('h-4 w-4 text-muted-foreground/50', prompt.isFavorite && 'fill-yellow-400 text-yellow-400')}/>
+                    <span className="sr-only">Favorite</span>
+                </Button>
+            </>
         )}
       </div>
     </header>

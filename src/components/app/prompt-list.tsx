@@ -38,22 +38,9 @@ export function PromptList() {
                 <CardHeader className="pb-2">
                     <CardTitle className="text-base font-semibold truncate flex items-center justify-between">
                       <span className="truncate pr-2">{prompt.title}</span>
-                       {view !== 'Trash' ? (
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 shrink-0"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    updatePrompt({ id: prompt.id, isTemplate: !prompt.isTemplate });
-                                }}
-                                title={prompt.isTemplate ? "Remove from templates" : "Save as template"}
-                            >
-                                <LayoutGrid className={cn('h-4 w-4', prompt.isTemplate ? 'text-primary' : 'text-muted-foreground/50')} />
-                            </Button>
-                        ) : (
-                            prompt.isTemplate && <LayoutGrid className="h-4 w-4 text-primary shrink-0" title="Template" />
-                        )}
+                      {prompt.isTemplate && (
+                          <LayoutGrid className="h-4 w-4 text-primary shrink-0" title="Template" />
+                      )}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground line-clamp-2 pb-2">

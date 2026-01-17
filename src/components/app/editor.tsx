@@ -146,16 +146,6 @@ export function Editor() {
     }
   };
 
-  const handleSaveAsTemplate = () => {
-    if (activePromptId) {
-      updatePrompt({ id: activePromptId, isTemplate: !prompt?.isTemplate });
-      toast({
-        title: prompt?.isTemplate ? 'Removed from Templates' : 'Saved as Template',
-        description: prompt?.isTemplate ? 'This prompt is no longer a template.' : 'This prompt can now be reused from the templates section.',
-      });
-    }
-  };
-  
   const handleRefine = () => {
     startRefining(async () => {
       try {
@@ -273,9 +263,6 @@ export function Editor() {
                 <Button variant="outline" onClick={handleRefine} disabled={isRefining}>
                     {isRefining ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                     AI Refactor
-                </Button>
-                <Button variant="outline" onClick={handleSaveAsTemplate}>
-                    {prompt.isTemplate ? 'Remove from Templates' : 'Save as Template'}
                 </Button>
                 <Separator orientation="vertical" className="h-6 mx-2" />
                 <Button variant="ghost" size="icon" onClick={handleCopy}><Copy className="h-4 w-4"/></Button>
