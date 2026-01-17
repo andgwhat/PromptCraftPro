@@ -280,9 +280,9 @@ export function Editor() {
                 </div>
             </div>
             <div className="flex items-center gap-2">
-                <Button variant="outline" onClick={handleRefine} disabled={isRefining}>
+                <Button variant="outline" size="sm" onClick={handleRefine} disabled={isRefining}>
                     {isRefining ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                    AI Refactor
+                    Refine
                 </Button>
                 <Separator orientation="vertical" className="h-6 mx-2" />
                 <Button variant="ghost" size="icon" onClick={handleCopy}><Copy className="h-4 w-4"/></Button>
