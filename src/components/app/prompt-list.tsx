@@ -10,7 +10,7 @@ import { usePrompts } from '@/contexts/prompt-context';
 import { Badge } from '../ui/badge';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { Star, Undo2 } from 'lucide-react';
+import { LayoutGrid, Star, Undo2 } from 'lucide-react';
 import { Button } from '../ui/button';
 
 export function PromptList() {
@@ -36,15 +36,19 @@ export function PromptList() {
                 onClick={() => setActivePromptId(prompt.id)}
             >
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-semibold truncate">{prompt.title}</CardTitle>
+                    <CardTitle className="text-base font-semibold truncate flex items-center justify-between">
+                      <span>{prompt.title}</span>
+                      {prompt.isTemplate && <LayoutGrid className="h-4 w-4 text-primary shrink-0" title="Template" />}
+                    </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground line-clamp-2 pb-2">
                     <p>{prompt.content}</p>
                 </CardContent>
                 <CardFooter className="flex-col items-start gap-2 text-xs text-muted-foreground pt-2">
                     <div className='flex justify-between items-center w-full'>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                             {prompt.category && <Badge variant="outline" className="font-normal">{prompt.category.toUpperCase()}</Badge>}
+                            {prompt.subCategory && <Badge variant="secondary" className="font-normal">{prompt.subCategory}</Badge>}
                             <span>{formatDistanceToNow(new Date(prompt.updatedAt), { addSuffix: true })}</span>
                         </div>
                         <div className="flex items-center gap-1">
