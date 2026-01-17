@@ -10,11 +10,12 @@ import {
 } from "@/components/ui/card"
 import { Logo } from "@/components/icons"
 import { useAuth, useUser } from "@/firebase"
-import { GoogleAuthProvider, signInWithPopup } from "firebase/auth"
+import { GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "firebase/auth"
 import { useRouter } from "next/navigation"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link";
 import { LoginForm } from "@/components/app/login-form";
+import { useToast } from "@/hooks/use-toast";
 
 function SocialIcon({ children }: { children: React.ReactNode }) {
     return <div className="w-5 h-5">{children}</div>;
@@ -24,6 +25,8 @@ export default function LoginPage() {
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const { toast } = useToast();
+  const [isProcessingRedirect, setIsProcessingRedirect] = useState(true);
 
   useEffect(() => {
     if (!isUserLoading && user) {
@@ -31,26 +34,44 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router]);
 
-  const handleGoogleSignIn = async () => {
+  useEffect(() => {
+    // Handle the redirect result from Google
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result) {
+          // This means a user signed in. The user object will be updated
+          // by onAuthStateChanged, and the other useEffect will redirect.
+          toast({
+            title: "Signed in!",
+            description: "You have been successfully signed in.",
+          });
+        }
+      })
+      .catch((error) => {
+        console.error("Google sign in error", error);
+        toast({
+          variant: "destructive",
+          title: "Sign in failed",
+          description: "Could not sign in with Google. Please try again.",
+        });
+      })
+      .finally(() => {
+        // We're done checking for a redirect result.
+        setIsProcessingRedirect(false);
+      });
+  }, [auth, toast, router]);
+
+
+  const handleGoogleSignIn = () => {
     const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-      // The useEffect will handle the redirect
-    } catch (error: any) {
-      // This error occurs when the user closes the sign-in popup.
-      // It's not a critical error, so we can safely ignore it.
-      if (error.code !== 'auth/popup-closed-by-user') {
-        console.error("Error signing in with Google", error);
-        // Optionally, show a toast to the user for other errors
-      }
-    }
+    signInWithRedirect(auth, provider);
   };
 
   const handleGuestSignIn = () => {
     router.push('/');
   };
 
-  if (isUserLoading || (!isUserLoading && user)) {
+  if (isUserLoading || isProcessingRedirect || (!isUserLoading && user)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <p>Loading...</p>
