@@ -30,12 +30,15 @@ interface PromptContextType {
   setActiveSubCategory: (subCategory: string | null) => void;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
+  addSubCategory: (categoryName: string, subCategoryName: string) => void;
 }
 
 const PromptContext = createContext<PromptContextType | undefined>(undefined);
 
 const INITIAL_CATEGORIES = ["Marketing", "Code", "Image Generation", "Writing", "SEO", "Productivity", "Other"];
 const GUEST_PROMPTS_KEY = 'promptCraftPro_guestPrompts';
+const GUEST_CATEGORIES_KEY = 'promptCraftPro_guestCategories';
+const GUEST_SUB_CATEGORIES_KEY = 'promptCraftPro_guestSubCategories';
 
 
 export function PromptProvider({ children }: { children: ReactNode }) {
@@ -43,7 +46,8 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [activePromptId, setActivePromptId] = useState<string | null>(null);
   const [filterTag, setFilterTag] = useState<string | null>(null);
-  const [categories, setCategories] = useState<string[]>(INITIAL_CATEGORIES);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [manualSubCategories, setManualSubCategories] = useState<Record<string, string[]>>({});
   const [view, _setView] = useState<string>('All Prompts');
   const [activeSubCategory, setActiveSubCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -56,56 +60,64 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let loadedPrompts: Prompt[] = [];
+    let loadedCategories: string[] = INITIAL_CATEGORIES;
+    let loadedSubCategories: Record<string, string[]> = {};
+
     if (user) {
       // NOTE: In a real app, this would fetch from Firestore.
-      // For now, we'll use mock prompts and assign the current user's ID.
       loadedPrompts = mockPrompts.map(p => ({...p, userId: user.uid, subCategory: p.subCategory || undefined}));
     } else {
-      // Guest user: load from localStorage or use mock prompts as a default.
+      // Guest user: load from localStorage
       try {
         const guestPromptsJson = localStorage.getItem(GUEST_PROMPTS_KEY);
-        if (guestPromptsJson) {
-          loadedPrompts = JSON.parse(guestPromptsJson);
-        } else {
-          // No prompts in localStorage, so use mocks without a userId.
-          loadedPrompts = mockPrompts.map(p => ({...p, userId: undefined, subCategory: p.subCategory || undefined}));
-        }
+        const guestCategoriesJson = localStorage.getItem(GUEST_CATEGORIES_KEY);
+        const guestSubCategoriesJson = localStorage.getItem(GUEST_SUB_CATEGORIES_KEY);
+        
+        loadedPrompts = guestPromptsJson ? JSON.parse(guestPromptsJson) : mockPrompts.map(p => ({...p, userId: undefined, subCategory: p.subCategory || undefined}));
+        loadedCategories = guestCategoriesJson ? JSON.parse(guestCategoriesJson) : INITIAL_CATEGORIES;
+        loadedSubCategories = guestSubCategoriesJson ? JSON.parse(guestSubCategoriesJson) : {};
+
       } catch (error) {
-        console.error("Failed to load guest prompts:", error);
+        console.error("Failed to load guest data:", error);
         loadedPrompts = mockPrompts.map(p => ({...p, userId: undefined, subCategory: p.subCategory || undefined}));
       }
     }
     
     setPrompts(loadedPrompts);
-    const promptCategories = [...new Set(loadedPrompts.map(p => p.category).filter(Boolean) as string[])];
-    setCategories(prev => [...new Set([...prev, ...promptCategories, 'Uncategorized'])]);
+    setManualSubCategories(loadedSubCategories);
 
-    if (loadedPrompts.length > 0) {
-      const firstPrompt = loadedPrompts.find(p => !p.isDeleted)
+    const promptCategories = [...new Set(loadedPrompts.map(p => p.category).filter(Boolean) as string[])];
+    setCategories([...new Set([...loadedCategories, ...promptCategories, 'Uncategorized'])]);
+
+    if (isInitialLoad && loadedPrompts.length > 0) {
+      const firstPrompt = loadedPrompts.find(p => !p.isDeleted);
       if (firstPrompt) {
         setActivePromptId(firstPrompt.id);
         _setView(firstPrompt.category || 'All Prompts');
       }
-    } else {
-      setActivePromptId(null);
+       setIsInitialLoad(false);
+    } else if (isInitialLoad) {
+      setIsInitialLoad(false);
     }
-    setIsInitialLoad(false);
 
   }, [user]);
 
-  // Save prompts to localStorage for guest users
+  // Save data to localStorage for guest users
   useEffect(() => {
     if (!user && !isInitialLoad) {
       try {
         localStorage.setItem(GUEST_PROMPTS_KEY, JSON.stringify(prompts));
+        localStorage.setItem(GUEST_CATEGORIES_KEY, JSON.stringify(categories));
+        localStorage.setItem(GUEST_SUB_CATEGORIES_KEY, JSON.stringify(manualSubCategories));
       } catch (error) {
-        console.error("Failed to save guest prompts:", error);
+        console.error("Failed to save guest data:", error);
       }
     }
-  }, [prompts, user, isInitialLoad]);
+  }, [prompts, categories, manualSubCategories, user, isInitialLoad]);
 
   const categoryTree = useMemo<CategoryNode[]>(() => {
     const tree: { [key: string]: Set<string> } = {};
+
     prompts.forEach(p => {
         if (p.category && !p.isDeleted) {
             if (!tree[p.category]) {
@@ -117,25 +129,45 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         }
     });
 
+    for (const category in manualSubCategories) {
+      if (!tree[category]) {
+        tree[category] = new Set();
+      }
+      manualSubCategories[category].forEach(sub => tree[category].add(sub));
+    }
+
     const sortedCategories = [...categories].sort((a, b) => {
       if (a === 'Uncategorized') return 1;
       if (b === 'Uncategorized') return -1;
       return a.localeCompare(b);
-    })
+    });
 
     return sortedCategories
-      .filter(cat => cat in tree || !INITIAL_CATEGORIES.includes(cat))
+      .filter(cat => cat in tree || categories.includes(cat))
       .map(catName => ({
         name: catName,
         subCategories: tree[catName] ? Array.from(tree[catName]).sort() : []
       }));
-  }, [prompts, categories]);
+  }, [prompts, categories, manualSubCategories]);
 
   const addCategory = useCallback((newCategory: string) => {
     if (newCategory && !categories.includes(newCategory)) {
         setCategories(prev => [...prev, newCategory]);
     }
   }, [categories]);
+
+  const addSubCategory = useCallback((categoryName: string, subCategoryName: string) => {
+    setManualSubCategories(prev => {
+        const currentSubs = prev[categoryName] || [];
+        if (currentSubs.includes(subCategoryName)) {
+            return prev; // Avoid duplicates
+        }
+        return {
+            ...prev,
+            [categoryName]: [...currentSubs, subCategoryName],
+        };
+    });
+  }, []);
 
   const getPromptById = useCallback((id: string) => prompts.find(p => p.id === id), [prompts]);
 
@@ -159,8 +191,8 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       id: `prompt-${Date.now()}`,
       title: 'Untitled Prompt',
       content: '',
-      category: 'Uncategorized',
-      subCategory: undefined,
+      category: view !== 'All Prompts' && view !== 'Favorites' && view !== 'Templates' && view !== 'Trash' ? view : 'Uncategorized',
+      subCategory: activeSubCategory || undefined,
       tags: [],
       isFavorite: false,
       isDeleted: false,
@@ -172,8 +204,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     };
     setPrompts(prev => [newPrompt, ...prev]);
     setActivePromptId(newPrompt.id);
-    setView('All Prompts');
-  }, [user, setView]);
+  }, [user, view, activeSubCategory]);
 
   const displayedPrompts = useMemo(() => {
     let filteredPrompts = prompts;
@@ -226,9 +257,10 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     view,
     setView,
     activeSubCategory,
-    setActiveSubCategory: _setView as (sub: string | null) => void,
+    setActiveSubCategory,
     searchQuery,
     setSearchQuery,
+    addSubCategory,
   };
 
   return (

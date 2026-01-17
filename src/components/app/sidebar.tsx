@@ -26,6 +26,7 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarSeparator,
+  SidebarMenuAction,
 } from '@/components/ui/sidebar';
 import {
   Collapsible,
@@ -96,8 +97,9 @@ function SortableMenuItem({ id, children }: { id: string; children: React.ReactN
 
 
 export function AppSidebar() {
-  const { createNewPrompt, setView, view, categories, addCategory, setCategories, displayedPrompts, categoryTree, activeSubCategory, setActiveSubCategory } = usePrompts();
+  const { createNewPrompt, setView, view, categories, addCategory, setCategories, displayedPrompts, categoryTree, activeSubCategory, setActiveSubCategory, addSubCategory } = usePrompts();
   const [newCategory, setNewCategory] = useState("");
+  const [newSubCategoryName, setNewSubCategoryName] = useState("");
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
 
@@ -244,9 +246,9 @@ export function AppSidebar() {
                           Enter a name for your new category.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
-                      <Input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="Category Name" />
+                      <Input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="Category Name" onKeyDown={(e) => {if (e.key === 'Enter') { e.preventDefault(); handleAddCategory(); (e.target as HTMLElement).closest('[role="dialog"]')?.querySelector<HTMLElement>('[data-dialog-close]')?.click() }}} />
                       <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel data-dialog-close>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleAddCategory}>Add</AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -275,7 +277,7 @@ export function AppSidebar() {
                             {categoryNode.subCategories.length > 0 ? (
                               <Collapsible>
                                 <CollapsibleTrigger asChild className="w-full">
-                                    <SidebarMenuButton size="sm" isActive={view === categoryNode.name && !activeSubCategory} onClick={() => setView(categoryNode.name)} className="justify-between">
+                                    <SidebarMenuButton size="sm" isActive={view === categoryNode.name && !activeSubCategory} onClick={() => setView(categoryNode.name)} className="justify-between pr-8">
                                       <div className="flex items-center gap-2">
                                         {getCategoryIcon(categoryNode.name)}
                                         <span>{categoryNode.name}</span>
@@ -292,7 +294,7 @@ export function AppSidebar() {
                                           className="h-7 font-normal"
                                           isActive={view === categoryNode.name && activeSubCategory === sub}
                                           onClick={() => {
-                                            (setActiveSubCategory as any)(categoryNode.name);
+                                            setView(categoryNode.name);
                                             setTimeout(() => setActiveSubCategory(sub), 0)
                                           }}
                                         >
@@ -304,11 +306,58 @@ export function AppSidebar() {
                                 </CollapsibleContent>
                               </Collapsible>
                             ) : (
-                              <SidebarMenuButton size="sm" isActive={view === categoryNode.name && !activeSubCategory} onClick={() => setView(categoryNode.name)}>
+                              <SidebarMenuButton size="sm" isActive={view === categoryNode.name && !activeSubCategory} onClick={() => setView(categoryNode.name)} className="pr-8">
                                 {getCategoryIcon(categoryNode.name)}
                                 {categoryNode.name}
                               </SidebarMenuButton>
                             )}
+                             <AlertDialog onOpenChange={() => setNewSubCategoryName('')}>
+                              <AlertDialogTrigger asChild>
+                                <SidebarMenuAction showOnHover={true} onClick={(e) => e.stopPropagation()}>
+                                  <PlusCircle />
+                                </SidebarMenuAction>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Add Sub-category to "{categoryNode.name}"</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Enter a name for the new sub-category.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <Input
+                                  placeholder="Sub-category Name"
+                                  value={newSubCategoryName}
+                                  onChange={(e) => setNewSubCategoryName(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      if (newSubCategoryName.trim()) {
+                                        addSubCategory(categoryNode.name, newSubCategoryName.trim());
+                                        (e.target as HTMLElement).closest('[role="dialog"]')?.querySelector<HTMLElement>('[data-dialog-close]')?.click();
+                                      }
+                                    }
+                                  }}
+                                />
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel data-dialog-close>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={(e) => {
+                                      if (!newSubCategoryName.trim()) {
+                                        e.preventDefault();
+                                        toast({
+                                          title: 'Sub-category name cannot be empty.',
+                                          variant: 'destructive',
+                                        });
+                                      } else {
+                                        addSubCategory(categoryNode.name, newSubCategoryName.trim());
+                                      }
+                                    }}
+                                  >
+                                    Add
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           </SortableMenuItem>
                       ))}
                     </SortableContext>

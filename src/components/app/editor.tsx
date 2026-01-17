@@ -34,7 +34,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { getTagsForPrompt, refinePrompt } from '@/app/actions';
 import { usePrompts } from '@/contexts/prompt-context';
 import { useToast } from '@/hooks/use-toast';
-import { Copy, History, Loader2, PenSquare, PlusCircle, Save, Sparkles, Trash, X } from 'lucide-react';
+import { Copy, History, Loader2, PenSquare, Save, Sparkles, Trash, X } from 'lucide-react';
 import { useEffect, useState, useTransition, useMemo } from 'react';
 
 
@@ -46,7 +46,6 @@ export function Editor() {
   const [tagInput, setTagInput] = useState('');
   const [currentCategory, setCurrentCategory] = useState<string | undefined>(undefined);
   const [currentSubCategory, setCurrentSubCategory] = useState<string | undefined>(undefined);
-  const [newSubCategoryName, setNewSubCategoryName] = useState('');
 
 
   const [isRefining, startRefining] = useTransition();
@@ -221,22 +220,6 @@ export function Editor() {
     });
 };
 
-  const handleCreateSubCategory = () => {
-    if (newSubCategoryName.trim() && activePromptId && currentCategory) {
-        const newSub = newSubCategoryName.trim();
-        if (!subCategoryOptions.includes(newSub)) {
-            setCurrentSubCategory(newSub);
-            updatePrompt({ id: activePromptId, subCategory: newSub });
-            toast({
-              title: 'Sub-category created',
-              description: `Successfully created and assigned "${newSub}".`
-            })
-        }
-        setNewSubCategoryName('');
-    }
-  };
-
-
   if (!activePromptId || !prompt) {
     return (
       <div className="flex h-full items-center justify-center bg-card">
@@ -277,37 +260,6 @@ export function Editor() {
                                     {subCategoryOptions.map(sub => <SelectItem key={sub} value={sub}>{sub}</SelectItem>)}
                                 </SelectContent>
                             </Select>
-                            <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="h-5 w-5 -ml-1">
-                                        <PlusCircle className="h-4 w-4" />
-                                    </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                        <AlertDialogTitle>Create Sub-category</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                            Create a new sub-category under "{currentCategory}". This will also assign it to the current prompt.
-                                        </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <Input 
-                                        placeholder="New sub-category name"
-                                        value={newSubCategoryName}
-                                        onChange={e => setNewSubCategoryName(e.target.value)} 
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                                e.preventDefault();
-                                                const actionButton = (e.target as HTMLElement).closest('[role="dialog"]')?.nextElementSibling?.querySelector('button:last-child') as HTMLElement | null;
-                                                actionButton?.click();
-                                            }
-                                        }}
-                                    />
-                                    <AlertDialogFooter>
-                                        <AlertDialogCancel onClick={() => setNewSubCategoryName('')}>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction onClick={handleCreateSubCategory}>Create & Assign</AlertDialogAction>
-                                    </AlertDialogFooter>
-                                </AlertDialogContent>
-                            </AlertDialog>
                         </>
                     )}
                     <span>|</span>
