@@ -5,6 +5,7 @@ import { mockPrompts } from '@/lib/data';
 import { createContext, useCallback, useContext, useState, type ReactNode, useEffect, useMemo } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, writeBatch, setDoc, getDocs, query, limit, updateDoc, deleteField } from 'firebase/firestore';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface CategoryNode {
   name: string;
@@ -53,11 +54,16 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const [view, _setView] = useState<string>('All Prompts');
   const [activeSubCategory, setActiveSubCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const isMobile = useIsMobile();
+  const [sessionUser, setSessionUser] = useState<typeof user | null>(null);
 
   const setView = useCallback((newView: string) => {
     _setView(newView);
     setActiveSubCategory(null);
-  }, []);
+    if (isMobile) {
+      setActivePromptId(null);
+    }
+  }, [isMobile]);
   
   const promptsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
@@ -67,62 +73,92 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const { data: firestorePrompts, isLoading: promptsLoading } = useCollection<Prompt>(promptsQuery);
 
   useEffect(() => {
-    const populateInitialData = async () => {
-      if (user && firestore) {
-        const promptsRef = collection(firestore, "users", user.uid, "prompts");
-        const q = query(promptsRef, limit(1));
-        const snapshot = await getDocs(q);
-        if (snapshot.empty) {
-          const batch = writeBatch(firestore);
-          mockPrompts.forEach(p => {
-              const { id, ...promptData } = p;
-              const docRef = doc(promptsRef);
-              batch.set(docRef, {
-                  ...promptData,
-                  id: docRef.id,
-                  userId: user.uid,
-              });
-          });
-          await batch.commit();
-        }
-      }
-    };
-    if (!isUserLoading) {
-      populateInitialData();
-    }
-  }, [user, firestore, isUserLoading]);
-
-  useEffect(() => {
     if (isUserLoading) return;
+    
+    if (sessionUser?.uid !== user?.uid) {
+        setSessionUser(user);
+        setPrompts([]);
+        setActivePromptId(null);
+        setFilterTag(null);
+        setSearchQuery('');
+        setView('All Prompts');
+        setManualSubCategories({});
+
+        if (user && firestore) {
+            const promptsRef = collection(firestore, "users", user.uid, "prompts");
+            getDocs(query(promptsRef, limit(1))).then(snapshot => {
+                if (snapshot.empty) {
+                    const batch = writeBatch(firestore);
+                    mockPrompts.forEach(p => {
+                        const { id, ...promptData } = p;
+                        const docRef = doc(promptsRef);
+                        batch.set(docRef, {
+                            ...promptData,
+                            id: docRef.id,
+                            userId: user.uid,
+                        });
+                    });
+                    batch.commit();
+                }
+            });
+        }
+    }
 
     if (user) {
-      if (promptsLoading) {
-        return;
-      }
-      const loadedPrompts = firestorePrompts || [];
-      setPrompts(loadedPrompts);
-      
-      const promptCategories = [...new Set(loadedPrompts.map(p => p.category).filter(Boolean) as string[])];
-      setCategories([...new Set([...INITIAL_CATEGORIES, ...promptCategories, 'Uncategorized'])]);
-
-      const currentActivePromptExists = activePromptId && loadedPrompts.some(p => p.id === activePromptId && !p.isDeleted);
-
-      if (!currentActivePromptExists) {
-        const firstPrompt = loadedPrompts.find(p => !p.isDeleted);
-        setActivePromptId(firstPrompt?.id || null);
-      }
-
+        if (firestorePrompts) {
+            setPrompts(firestorePrompts);
+            const promptCategories = [...new Set(firestorePrompts.map(p => p.category).filter(Boolean) as string[])];
+            setCategories([...new Set([...INITIAL_CATEGORIES, ...promptCategories, 'Uncategorized'])]);
+        }
     } else {
-      // No user is logged in (guest)
-      setPrompts([]);
-      setActivePromptId(null);
-      setFilterTag(null);
-      setSearchQuery('');
-      setView('All Prompts');
-      setCategories(INITIAL_CATEGORIES);
-      setManualSubCategories({});
+        setPrompts([]);
+        setCategories(INITIAL_CATEGORIES);
     }
-  }, [user, isUserLoading, firestorePrompts, promptsLoading, activePromptId]);
+  }, [user, isUserLoading, firestore, sessionUser, firestorePrompts, setView]);
+
+  const displayedPrompts = useMemo(() => {
+    if (user && promptsLoading) return null;
+    if (!user) return [];
+    
+    let filteredPrompts = prompts;
+
+    if (view === 'Trash') {
+        filteredPrompts = prompts.filter(p => p.isDeleted);
+    } else {
+        filteredPrompts = prompts.filter(p => !p.isDeleted);
+        if (view === 'Favorites') {
+            filteredPrompts = filteredPrompts.filter(p => p.isFavorite);
+        } else if (view === 'Templates') {
+            filteredPrompts = filteredPrompts.filter(p => p.isTemplate);
+        } else if (view !== 'All Prompts') {
+            filteredPrompts = filteredPrompts.filter(p => p.category === view);
+            if (activeSubCategory) {
+                filteredPrompts = filteredPrompts.filter(p => p.subCategory === activeSubCategory);
+            }
+        }
+    }
+
+    if (searchQuery) {
+        filteredPrompts = filteredPrompts.filter(p => 
+            p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            p.content.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+    }
+
+    if (filterTag) {
+        return filteredPrompts.filter(p => p.tags.includes(filterTag));
+    }
+
+    return filteredPrompts.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }, [prompts, view, activeSubCategory, filterTag, searchQuery, promptsLoading, user]);
+  
+  useEffect(() => {
+    if (!promptsLoading && view !== 'Trash' && (!activePromptId || !prompts.some(p => p.id === activePromptId && !p.isDeleted))) {
+      const firstAvailablePrompt = displayedPrompts?.find(p => !p.isDeleted);
+      setActivePromptId(firstAvailablePrompt?.id || null);
+    }
+  }, [displayedPrompts, activePromptId, promptsLoading, view, prompts]);
+
 
   const categoryTree = useMemo<CategoryNode[]>(() => {
     const tree: { [key: string]: Set<string> } = {};
@@ -202,23 +238,6 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     
     await batch.commit();
   
-    const newCategoriesFromImport = [...new Set(newPromptsForCategorization.map(p => p.category).filter(Boolean) as string[])];
-    setCategories(prev => [...new Set([...prev, ...newCategoriesFromImport])]);
-    setManualSubCategories(prev => {
-      const newSubs = { ...prev };
-      newPromptsForCategorization.forEach(p => {
-        if (p.category && p.subCategory) {
-          if (!newSubs[p.category]) {
-            newSubs[p.category] = [];
-          }
-          if (!newSubs[p.category].includes(p.subCategory)) {
-            newSubs[p.category].push(p.subCategory);
-          }
-        }
-      });
-      return newSubs;
-    });
-  
   }, [user, firestore]);
 
   const getPromptById = useCallback((id: string) => prompts.find(p => p.id === id), [prompts]);
@@ -240,27 +259,19 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     }
 
     await updateDoc(docRef, updatedFields);
-  
-    if (updatedPromptData.isDeleted && activePromptId === updatedPromptData.id) {
-        setActivePromptId(null);
-    }
-  }, [user, firestore, activePromptId]);
+  }, [user, firestore]);
   
   const createNewPrompt = useCallback(async () => {
     if (!user || !firestore) {
-      // For guest users, they start with a clean slate, so creating a new prompt shouldn't happen.
-      // If we want to allow ephemeral prompts for guests, we'd add local state logic here.
-      // For now, we do nothing for guests to enforce the clean slate rule.
       return;
     }
     
-    // For logged-in users, create in Firestore
     const newPromptRef = doc(collection(firestore, 'users', user.uid, 'prompts'));
     const newPrompt: Prompt = {
       id: newPromptRef.id,
       title: 'Untitled Prompt',
       content: '',
-      category: view !== 'All Prompts' && view !== 'Favorites' && view !== 'Templates' && view !== 'Trash' ? view : 'Uncategorized',
+      category: view !== 'All Prompts' && view !== 'Favorites' && view !== 'Templates' && view !== 'Trash' && view !== 'Uncategorized' ? view : 'Uncategorized',
       subCategory: activeSubCategory || undefined,
       tags: [],
       isFavorite: false,
@@ -274,42 +285,6 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     await setDoc(newPromptRef, newPrompt);
     setActivePromptId(newPrompt.id);
   }, [user, firestore, view, activeSubCategory]);
-
-  const displayedPrompts = useMemo(() => {
-    if (user && promptsLoading) return null;
-    
-    let filteredPrompts = prompts;
-
-    if (view === 'Trash') {
-        filteredPrompts = prompts.filter(p => p.isDeleted);
-    } else {
-        filteredPrompts = prompts.filter(p => !p.isDeleted);
-        if (view === 'Favorites') {
-            filteredPrompts = filteredPrompts.filter(p => p.isFavorite);
-        } else if (view === 'Templates') {
-            filteredPrompts = filteredPrompts.filter(p => p.isTemplate);
-        } else if (view !== 'All Prompts') {
-            filteredPrompts = filteredPrompts.filter(p => p.category === view);
-            if (activeSubCategory) {
-                filteredPrompts = filteredPrompts.filter(p => p.subCategory === activeSubCategory);
-            }
-        }
-    }
-
-    if (searchQuery) {
-        filteredPrompts = filteredPrompts.filter(p => 
-            p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            p.content.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-    }
-
-    if (filterTag) {
-        return filteredPrompts.filter(p => p.tags.includes(filterTag));
-    }
-
-    return filteredPrompts.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-  }, [prompts, view, activeSubCategory, filterTag, searchQuery, promptsLoading, user]);
-
 
   const value: PromptContextType = {
     prompts,
