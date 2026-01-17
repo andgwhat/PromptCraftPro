@@ -170,27 +170,28 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       updatedAt: new Date().toISOString(),
     }));
   
-    const allPrompts = [...newPrompts, ...prompts];
+    setPrompts(prevPrompts => [...newPrompts, ...prevPrompts]);
   
     const newCategoriesFromImport = [...new Set(newPrompts.map(p => p.category).filter(Boolean) as string[])];
     
-    const newManualSubCategories = { ...manualSubCategories };
-    newPrompts.forEach(p => {
-      if (p.category && p.subCategory) {
-        if (!newManualSubCategories[p.category]) {
-          newManualSubCategories[p.category] = [];
+    setCategories(prev => [...new Set([...prev, ...newCategoriesFromImport])]);
+    
+    setManualSubCategories(prev => {
+      const newSubs = { ...prev };
+      newPrompts.forEach(p => {
+        if (p.category && p.subCategory) {
+          if (!newSubs[p.category]) {
+            newSubs[p.category] = [];
+          }
+          if (!newSubs[p.category].includes(p.subCategory)) {
+            newSubs[p.category].push(p.subCategory);
+          }
         }
-        if (!newManualSubCategories[p.category].includes(p.subCategory)) {
-          newManualSubCategories[p.category].push(p.subCategory);
-        }
-      }
+      });
+      return newSubs;
     });
   
-    setPrompts(allPrompts);
-    setCategories(prev => [...new Set([...prev, ...newCategoriesFromImport])]);
-    setManualSubCategories(newManualSubCategories);
-  
-  }, [prompts, user, manualSubCategories]);
+  }, [user]);
 
   const getPromptById = useCallback((id: string) => prompts.find(p => p.id === id), [prompts]);
 
