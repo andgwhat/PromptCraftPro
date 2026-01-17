@@ -1,3 +1,10 @@
+import { MainLayout } from '@/components/app/main-layout';
+import { Editor } from '@/components/app/editor';
+
 export default function Home() {
-  return <></>;
+  return (
+    <MainLayout>
+      <Editor />
+    </MainLayout>
+  );
 }
