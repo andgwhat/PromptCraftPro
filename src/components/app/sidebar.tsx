@@ -12,6 +12,7 @@ import {
   LineChart,
   SlidersHorizontal,
   MoreHorizontal,
+  Download,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -60,6 +61,8 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
+import * as XLSX from 'xlsx';
+import { useToast } from '@/hooks/use-toast';
 
 function SortableMenuItem({ id, children }: { id: string; children: React.ReactNode }) {
   const {
@@ -87,13 +90,40 @@ function SortableMenuItem({ id, children }: { id: string; children: React.ReactN
 
 
 export function AppSidebar() {
-  const { createNewPrompt, setView, view, categories, addCategory, setCategories } = usePrompts();
+  const { createNewPrompt, setView, view, categories, addCategory, setCategories, displayedPrompts } = usePrompts();
   const [newCategory, setNewCategory] = useState("");
   const [isMounted, setIsMounted] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  const handleExport = () => {
+    if (!displayedPrompts || displayedPrompts.length === 0) {
+      toast({
+        title: 'No Prompts to Export',
+        description: 'There are no prompts in the current view to export.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const dataToExport = displayedPrompts.map((prompt) => ({
+      Title: prompt.title,
+      Content: prompt.content,
+      Category: prompt.category || 'N/A',
+      Tags: prompt.tags.join(', '),
+      'Is Favorite': prompt.isFavorite ? 'Yes' : 'No',
+      'Created At': new Date(prompt.createdAt).toLocaleString(),
+      'Updated At': new Date(prompt.updatedAt).toLocaleString(),
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(dataToExport);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Prompts');
+    XLSX.writeFile(wb, 'PromptCraftPro_Prompts.xlsx');
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -159,10 +189,16 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
       <SidebarContent className="p-2 flex-col flex gap-4">
-        <Button onClick={createNewPrompt} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
-            <PlusCircle className="mr-2 h-4 w-4" />
-            New Prompt
-        </Button>
+        <div className="space-y-2">
+          <Button onClick={createNewPrompt} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+              <PlusCircle className="mr-2 h-4 w-4" />
+              New Prompt
+          </Button>
+          <Button onClick={handleExport} variant="outline" className="w-full">
+            <Download className="mr-2 h-4 w-4" />
+            Export Prompts
+          </Button>
+        </div>
         <SidebarGroup className="p-0">
             <SidebarGroupLabel className="px-2 text-xs font-normal text-sidebar-foreground/70">WORKSPACE</SidebarGroupLabel>
             <SidebarMenu>
