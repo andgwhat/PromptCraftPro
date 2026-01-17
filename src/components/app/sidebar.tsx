@@ -1,13 +1,17 @@
 'use client';
 import {
-  Search,
-  Book,
   Star,
-  FileText,
   Trash2,
   PlusCircle,
-  Settings,
-  LogOut,
+  LayoutGrid,
+  Menu,
+  ShoppingBasket,
+  Code2,
+  ImageIcon,
+  PenSquare,
+  LineChart,
+  SlidersHorizontal,
+  MoreHorizontal,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -22,61 +26,103 @@ import {
   SidebarSeparator,
 } from '@/components/ui/sidebar';
 import { Logo } from '@/components/icons';
-import { Input } from '@/components/ui/input';
-import { PromptList } from './prompt-list';
 import { UserNav } from './user-nav';
 import { usePrompts } from '@/contexts/prompt-context';
+import { Button } from '../ui/button';
 
 export function AppSidebar() {
   const { createNewPrompt } = usePrompts();
   return (
-    <Sidebar variant="inset" collapsible="icon">
+    <Sidebar>
       <SidebarHeader>
         <div className="flex items-center gap-2">
-          <Logo className="size-7 text-primary" />
-          <span className="text-lg font-semibold">PromptCraft</span>
+          <Logo className="size-7 text-sidebar-primary" />
+          <span className="text-lg font-semibold">PromptMaster</span>
         </div>
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search prompts..."
-              className="w-full rounded-lg bg-background pl-8"
-            />
-          </div>
+      <SidebarContent className="p-2 flex-col flex gap-4">
+        <Button onClick={createNewPrompt} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+            <PlusCircle className="mr-2 h-4 w-4" />
+            New Prompt
+        </Button>
+        <SidebarGroup className="p-0">
+            <SidebarGroupLabel className="px-2 text-xs font-normal text-sidebar-foreground/70">WORKSPACE</SidebarGroupLabel>
+            <SidebarMenu>
+                <SidebarMenuItem>
+                <SidebarMenuButton size="sm">
+                    <Star />
+                    Favorites
+                </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
         </SidebarGroup>
-        <SidebarGroup>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton onClick={createNewPrompt} size="sm">
-                <PlusCircle />
-                New Prompt
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="sm" isActive>
-                <Book />
-                All Prompts
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="sm">
-                <Star />
-                Favorites
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="sm">
-                <FileText />
-                Templates
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
+        <SidebarGroup className="p-0">
+            <SidebarGroupLabel className="px-2 text-xs font-normal text-sidebar-foreground/70">TEMPLATES</SidebarGroupLabel>
+            <SidebarMenu>
+                <SidebarMenuItem>
+                <SidebarMenuButton size="sm">
+                    <LayoutGrid />
+                    All Templates
+                </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
         </SidebarGroup>
-        <SidebarSeparator />
-        <PromptList />
+        <SidebarGroup className="p-0">
+            <SidebarGroupLabel className="flex justify-between items-center px-2 text-xs font-normal text-sidebar-foreground/70">
+                <span>CATEGORIES</span>
+                <button><PlusCircle className="h-4 w-4"/></button>
+            </SidebarGroupLabel>
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton size="sm" isActive>
+                        <Menu />
+                        All Prompts
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton size="sm">
+                        <ShoppingBasket />
+                        Marketing
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton size="sm">
+                        <Code2 />
+                        Code
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                 <SidebarMenuItem>
+                    <SidebarMenuButton size="sm">
+                        <ImageIcon />
+                        Image Generation
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                 <SidebarMenuItem>
+                    <SidebarMenuButton size="sm">
+                        <PenSquare />
+                        Writing
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                 <SidebarMenuItem>
+                    <SidebarMenuButton size="sm">
+                        <LineChart />
+                        SEO
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton size="sm">
+                        <SlidersHorizontal />
+                        Productivity
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton size="sm">
+                        <MoreHorizontal />
+                        Other
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
          <SidebarMenu>
