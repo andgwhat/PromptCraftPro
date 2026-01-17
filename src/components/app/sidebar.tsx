@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   MoreHorizontal,
   Download,
+  Upload,
   ChevronRight,
   ChevronDown,
 } from 'lucide-react';
@@ -62,7 +63,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Input } from "../ui/input";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   DndContext,
   closestCenter,
@@ -111,15 +112,69 @@ function SortableMenuItem({ id, children }: { id: string; children: React.ReactN
 
 
 export function AppSidebar() {
-  const { createNewPrompt, setView, view, categories, addCategory, setCategories, displayedPrompts, categoryTree, activeSubCategory, setActiveSubCategory, addSubCategory, prompts } = usePrompts();
+  const { createNewPrompt, setView, view, categories, addCategory, setCategories, displayedPrompts, categoryTree, activeSubCategory, setActiveSubCategory, addSubCategory, prompts, addImportedPrompts } = usePrompts();
   const [newCategory, setNewCategory] = useState("");
   const [newSubCategoryName, setNewSubCategoryName] = useState("");
   const [isMounted, setIsMounted] = useState(false);
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const data = new Uint8Array(e.target?.result as ArrayBuffer);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            const json = XLSX.utils.sheet_to_json(worksheet);
+
+            if (json.length === 0) {
+              toast({ title: 'Import Canceled', description: 'The selected Excel file is empty.'});
+              return;
+            }
+
+            const importedPrompts = json.map((row: any): Omit<Prompt, 'id' | 'createdAt' | 'updatedAt' | 'versions' | 'userId'> => {
+                return {
+                    title: row['Title'] || 'Untitled Imported Prompt',
+                    content: row['Content'] || '',
+                    category: row['Category'] === 'N/A' ? 'Uncategorized' : row['Category'],
+                    subCategory: row['Sub-Category'] === 'N/A' ? undefined : row['Sub-Category'],
+                    tags: row['Tags'] ? (row['Tags'] as string).split(',').map(t => t.trim()).filter(Boolean) : [],
+                    isFavorite: row['Is Favorite'] === 'Yes',
+                    isDeleted: false,
+                    deletedAt: undefined,
+                    isTemplate: row['Is Template'] === 'Yes',
+                };
+            }).filter(p => p.title !== 'Untitled Imported Prompt' || p.content !== '');
+
+            if (importedPrompts.length > 0) {
+              addImportedPrompts(importedPrompts);
+              toast({ title: 'Import Successful', description: `${importedPrompts.length} prompts have been imported.`});
+            } else {
+              toast({ title: 'Import Canceled', description: 'No valid prompts found in the file.'});
+            }
+
+        } catch (error) {
+            console.error("Import error:", error);
+            toast({ title: 'Import Failed', description: 'Please check the file format and try again.', variant: 'destructive' });
+        } finally {
+            if(event.target) event.target.value = '';
+        }
+    };
+    reader.readAsArrayBuffer(file);
+  };
 
   const generateAndDownloadExcel = (promptsToExport: Prompt[], fileName: string) => {
     if (!promptsToExport || promptsToExport.length === 0) {
@@ -138,6 +193,7 @@ export function AppSidebar() {
       'Sub-Category': prompt.subCategory || 'N/A',
       Tags: prompt.tags.join(', '),
       'Is Favorite': prompt.isFavorite ? 'Yes' : 'No',
+      'Is Template': prompt.isTemplate ? 'Yes' : 'No',
       'Created At': new Date(prompt.createdAt).toLocaleString(),
       'Updated At': new Date(prompt.updatedAt).toLocaleString(),
     }));
@@ -252,62 +308,83 @@ export function AppSidebar() {
               <PlusCircle className="mr-2 h-4 w-4" />
               New Prompt
           </Button>
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileImport}
+            className="hidden"
+            accept=".xlsx, .xls"
+          />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
             <Button variant="outline" className="w-full justify-between border-sidebar-border bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent/80">
                 <div className="flex items-center gap-2">
                   <Download className="h-4 w-4" />
-                  <span>Export to Excel...</span>
+                  <span>Import / Export...</span>
                 </div>
                 <ChevronDown className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-64">
-              <DropdownMenuLabel>Export Options</DropdownMenuLabel>
+              <DropdownMenuLabel>Data Management</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleExportCurrentView}>
-                Export Current View
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleExportAll}>
-                Export All Prompts
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleExportFavorites}>
-                Export Favorites
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleExportTemplates}>
-                Export Templates
+              <DropdownMenuItem onClick={handleImportClick}>
+                <Upload className="mr-2 h-4 w-4" />
+                Import from Excel...
               </DropdownMenuItem>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  Export by Category
+                  <Download className="mr-2 h-4 w-4" />
+                  Export to Excel...
                 </DropdownMenuSubTrigger>
                 <DropdownMenuPortal>
                   <DropdownMenuSubContent>
-                    {categoryTree.map(categoryNode => (
-                      categoryNode.subCategories.length > 0 ? (
-                        <DropdownMenuSub key={categoryNode.name}>
-                          <DropdownMenuSubTrigger>{categoryNode.name}</DropdownMenuSubTrigger>
-                          <DropdownMenuPortal>
-                            <DropdownMenuSubContent>
-                              <DropdownMenuItem onClick={() => handleExportCategory(categoryNode.name)}>
-                                All in "{categoryNode.name}"
+                    <DropdownMenuItem onClick={handleExportCurrentView}>
+                      Export Current View
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleExportAll}>
+                      Export All Prompts
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={handleExportFavorites}>
+                      Export Favorites
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleExportTemplates}>
+                      Export Templates
+                    </DropdownMenuItem>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        Export by Category
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuPortal>
+                        <DropdownMenuSubContent>
+                          {categoryTree.map(categoryNode => (
+                            categoryNode.subCategories.length > 0 ? (
+                              <DropdownMenuSub key={categoryNode.name}>
+                                <DropdownMenuSubTrigger>{categoryNode.name}</DropdownMenuSubTrigger>
+                                <DropdownMenuPortal>
+                                  <DropdownMenuSubContent>
+                                    <DropdownMenuItem onClick={() => handleExportCategory(categoryNode.name)}>
+                                      All in "{categoryNode.name}"
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    {categoryNode.subCategories.map(sub => (
+                                      <DropdownMenuItem key={sub} onClick={() => handleExportSubCategory(categoryNode.name, sub)}>
+                                        {sub}
+                                      </DropdownMenuItem>
+                                    ))}
+                                  </DropdownMenuSubContent>
+                                </DropdownMenuPortal>
+                              </DropdownMenuSub>
+                            ) : (
+                              <DropdownMenuItem key={categoryNode.name} onClick={() => handleExportCategory(categoryNode.name)}>
+                                {categoryNode.name}
                               </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              {categoryNode.subCategories.map(sub => (
-                                <DropdownMenuItem key={sub} onClick={() => handleExportSubCategory(categoryNode.name, sub)}>
-                                  {sub}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuSubContent>
-                          </DropdownMenuPortal>
-                        </DropdownMenuSub>
-                      ) : (
-                        <DropdownMenuItem key={categoryNode.name} onClick={() => handleExportCategory(categoryNode.name)}>
-                          {categoryNode.name}
-                        </DropdownMenuItem>
-                      )
-                    ))}
+                            )
+                          ))}
+                        </DropdownMenuSubContent>
+                      </DropdownMenuPortal>
+                    </DropdownMenuSub>
                   </DropdownMenuSubContent>
                 </DropdownMenuPortal>
               </DropdownMenuSub>

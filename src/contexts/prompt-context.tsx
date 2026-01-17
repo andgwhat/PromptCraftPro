@@ -31,6 +31,7 @@ interface PromptContextType {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   addSubCategory: (categoryName: string, subCategoryName: string) => void;
+  addImportedPrompts: (importedPrompts: Omit<Prompt, 'id' | 'createdAt' | 'updatedAt' | 'versions' | 'userId'>[]) => void;
 }
 
 const PromptContext = createContext<PromptContextType | undefined>(undefined);
@@ -186,6 +187,38 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const addImportedPrompts = useCallback((importedPrompts: Omit<Prompt, 'id' | 'createdAt' | 'updatedAt' | 'versions' | 'userId'>[]) => {
+    const newPrompts = importedPrompts.map((p, index): Prompt => ({
+      ...p,
+      id: `prompt-${Date.now()}-${Math.random()}`,
+      userId: user?.uid,
+      versions: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }));
+  
+    const allPrompts = [...newPrompts, ...prompts];
+  
+    const newCategoriesFromImport = [...new Set(newPrompts.map(p => p.category).filter(Boolean) as string[])];
+    
+    const newManualSubCategories = { ...manualSubCategories };
+    newPrompts.forEach(p => {
+      if (p.category && p.subCategory) {
+        if (!newManualSubCategories[p.category]) {
+          newManualSubCategories[p.category] = [];
+        }
+        if (!newManualSubCategories[p.category].includes(p.subCategory)) {
+          newManualSubCategories[p.category].push(p.subCategory);
+        }
+      }
+    });
+  
+    setPrompts(allPrompts);
+    setCategories(prev => [...new Set([...prev, ...newCategoriesFromImport])]);
+    setManualSubCategories(newManualSubCategories);
+  
+  }, [prompts, user, manualSubCategories]);
+
   const getPromptById = useCallback((id: string) => prompts.find(p => p.id === id), [prompts]);
 
   const updatePrompt = useCallback((updatedPromptData: Partial<Prompt> & { id: string }) => {
@@ -294,6 +327,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     searchQuery,
     setSearchQuery,
     addSubCategory,
+    addImportedPrompts,
   };
 
   return (
