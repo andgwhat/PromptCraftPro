@@ -13,7 +13,8 @@ import { useAuth, useUser } from "@/firebase"
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth"
 import { useRouter } from "next/navigation"
 import { useEffect } from "react"
-import { Separator } from "@/components/ui/separator";
+import Link from "next/link";
+import { LoginForm } from "@/components/app/login-form";
 
 function SocialIcon({ children }: { children: React.ReactNode }) {
     return <div className="w-5 h-5">{children}</div>;
@@ -58,24 +59,19 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
             <div className="flex justify-center mb-4">
                 <Logo className="w-12 h-12 text-primary" />
             </div>
-            <CardTitle className="text-2xl">Welcome to Prompt Craft Pro</CardTitle>
+            <CardTitle className="text-2xl">Welcome back</CardTitle>
             <CardDescription>
-                Sign in to save your prompts to the cloud or continue as a guest.
+                Sign in to your account to continue.
             </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <Button className="w-full" onClick={handleGoogleSignIn}>
-              <SocialIcon>
-                  <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>Google</title><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.85 3.18-1.73 4.1-1.02 1.02-2.62 1.9-4.73 1.9-4.27 0-7.75-3.5-7.75-7.75s3.48-7.75 7.75-7.75c2.43 0 3.86.95 4.73 1.8l2.75-2.75C19.74 3.94 17.17 2.4 12.48 2.4c-6.19 0-11.2 5.01-11.2 11.2s5.01 11.2 11.2 11.2c6.62 0 10.92-4.65 10.92-11.2 0-.76-.07-1.5-.19-2.22h-10.7z"/></svg>
-              </SocialIcon>
-              <span className="ml-2">Sign in with Google</span>
-          </Button>
+            <LoginForm />
             <div className="relative">
                 <div className="absolute inset-0 flex items-center">
                     <span className="w-full border-t" />
@@ -86,11 +82,23 @@ export default function LoginPage() {
                     </span>
                 </div>
             </div>
-           <Button variant="secondary" className="w-full" onClick={handleGuestSignIn}>
+            <Button variant="outline" className="w-full" onClick={handleGoogleSignIn}>
+                <SocialIcon>
+                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>Google</title><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.85 3.18-1.73 4.1-1.02 1.02-2.62 1.9-4.73 1.9-4.27 0-7.75-3.5-7.75-7.75s3.48-7.75 7.75-7.75c2.43 0 3.86.95 4.73 1.8l2.75-2.75C19.74 3.94 17.17 2.4 12.48 2.4c-6.19 0-11.2 5.01-11.2 11.2s5.01 11.2 11.2 11.2c6.62 0 10.92-4.65 10.92-11.2 0-.76-.07-1.5-.19-2.22h-10.7z"/></svg>
+                </SocialIcon>
+                <span className="ml-2">Sign in with Google</span>
+            </Button>
+            <Button variant="secondary" className="w-full" onClick={handleGuestSignIn}>
               Continue as Guest
-          </Button>
+            </Button>
         </CardContent>
       </Card>
+      <div className="mt-4 text-center text-sm">
+          Don&apos;t have an account?{" "}
+          <Link href="/register" className="underline">
+            Sign up
+          </Link>
+      </div>
     </div>
   )
 }
