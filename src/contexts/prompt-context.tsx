@@ -12,14 +12,20 @@ interface PromptContextType {
   getPromptById: (id: string) => Prompt | undefined;
   updatePrompt: (updatedPromptData: Partial<Prompt> & { id: string }) => void;
   createNewPrompt: () => void;
+  filterTag: string | null;
+  setFilterTag: (tag: string | null) => void;
+  categories: string[];
 }
 
 const PromptContext = createContext<PromptContextType | undefined>(undefined);
+
+const PROMPT_CATEGORIES = ["Marketing", "Code", "Image Generation", "Writing", "SEO", "Productivity", "Uncategorized", "Other"];
 
 export function PromptProvider({ children }: { children: ReactNode }) {
   const { user } = useUser();
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [activePromptId, setActivePromptId] = useState<string | null>(null);
+  const [filterTag, setFilterTag] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -28,7 +34,9 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       // We will also add the mock prompts to the user's prompts if they are logged in.
       const userPrompts = mockPrompts.map(p => ({...p, userId: user.uid}));
       setPrompts(userPrompts);
-      setActivePromptId(userPrompts[0]?.id || null);
+      if (userPrompts.length > 0) {
+        setActivePromptId(userPrompts[0]?.id || null);
+      }
     } else {
       setPrompts([]);
       setActivePromptId(null);
@@ -69,8 +77,20 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     setActivePromptId(newPrompt.id);
   }, [user]);
 
+  const value = {
+    prompts,
+    activePromptId,
+    setActivePromptId,
+    getPromptById,
+    updatePrompt,
+    createNewPrompt,
+    filterTag,
+    setFilterTag,
+    categories: PROMPT_CATEGORIES,
+  };
+
   return (
-    <PromptContext.Provider value={{ prompts, activePromptId, setActivePromptId, getPromptById, updatePrompt, createNewPrompt }}>
+    <PromptContext.Provider value={value}>
       {children}
     </PromptContext.Provider>
   );

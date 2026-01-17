@@ -17,9 +17,16 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export function Editor() {
-  const { activePromptId, getPromptById, updatePrompt } = usePrompts();
+  const { activePromptId, getPromptById, updatePrompt, categories } = usePrompts();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tags, setTags] = useState<string[]>([]);
@@ -35,6 +42,10 @@ export function Editor() {
       setTitle(prompt.title);
       setContent(prompt.content);
       setTags(prompt.tags);
+    } else {
+      setTitle('');
+      setContent('');
+      setTags([]);
     }
   }, [prompt]);
 
@@ -47,11 +58,18 @@ export function Editor() {
     }
   };
   
+  const handleCategoryChange = (newCategory: string) => {
+    if (activePromptId) {
+      updatePrompt({ id: activePromptId, category: newCategory });
+    }
+  };
+
   const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && tagInput.trim()) {
       e.preventDefault();
-      if (!tags.includes(tagInput.trim())) {
-        setTags([...tags, tagInput.trim()]);
+      const newTag = tagInput.trim();
+      if (!tags.includes(newTag)) {
+        setTags([...tags, newTag]);
       }
       setTagInput('');
     }
@@ -94,9 +112,22 @@ export function Editor() {
     <div className="flex h-full flex-col bg-card">
         <div className="flex items-center justify-between p-4 border-b">
             <div>
-                <h1 className="text-xl font-semibold">{title || "New Prompt"}</h1>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <span>{prompt.category}</span>
+                <Input 
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    onBlur={handleSave}
+                    className="text-xl font-semibold border-0 shadow-none p-0 focus-visible:ring-0 h-auto"
+                />
+                <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                    <Select value={prompt.category} onValueChange={handleCategoryChange}>
+                        <SelectTrigger className="w-auto h-auto p-0 border-0 bg-transparent focus:ring-0 focus:ring-offset-0 gap-1">
+                            <SelectValue placeholder="Select category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {categories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    <span>|</span>
                     <span>{content.length} chars</span>
                 </div>
             </div>
