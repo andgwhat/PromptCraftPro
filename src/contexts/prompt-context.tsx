@@ -26,7 +26,7 @@ interface PromptContextType {
   setFilterTag: (tag: string | null) => void;
   categories: string[];
   addCategory: (category: string) => void;
-  setCategories: React.Dispatch<React.SetStateAction<string[]>>;
+  setCategories: (value: React.SetStateAction<string[]>) => void;
   categoryTree: CategoryNode[];
   view: string;
   setView: (view: string) => void;
@@ -41,6 +41,7 @@ interface PromptContextType {
 const PromptContext = createContext<PromptContextType | undefined>(undefined);
 
 const INITIAL_CATEGORIES = ["Marketing", "Code", "Image Generation", "Writing", "SEO", "Productivity", "Other"];
+const CATEGORY_ORDER_STORAGE_KEY = 'prompt-craft-pro-category-order';
 
 
 export function PromptProvider({ children }: { children: ReactNode }) {
@@ -50,7 +51,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [activePromptId, setActivePromptId] = useState<string | null>(null);
   const [filterTag, setFilterTag] = useState<string | null>(null);
-  const [categories, setCategories] = useState<string[]>([]);
+  const [categories, setCategoriesState] = useState<string[]>([]);
   const [manualSubCategories, setManualSubCategories] = useState<Record<string, string[]>>({});
   const [view, _setView] = useState<string>('All Prompts');
   const [activeSubCategory, setActiveSubCategory] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     if (isMobile) {
       setActivePromptId(null);
     }
-  }, [isMobile]);
+  }, [isMobile, setActivePromptId]);
   
   const promptsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
@@ -131,15 +132,27 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       updatedFields.deletedAt = deleteField();
     }
     
-    // Firestore does not support `undefined`. If subCategory is being unset,
-    // we must explicitly delete the field.
     if ('subCategory' in dataToUpdate && dataToUpdate.subCategory === undefined) {
         updatedFields.subCategory = deleteField();
     }
 
     await updateDoc(docRef, updatedFields);
   }, [user, firestore]);
-  
+
+  const setCategories = useCallback((newOrder: React.SetStateAction<string[]>) => {
+    setCategoriesState(prev => {
+        const updatedOrder = typeof newOrder === 'function' ? newOrder(prev) : newOrder;
+        if (user) {
+            try {
+                localStorage.setItem(`${CATEGORY_ORDER_STORAGE_KEY}-${user.uid}`, JSON.stringify(updatedOrder));
+            } catch(e) {
+                console.error("Failed to save category order:", e);
+            }
+        }
+        return updatedOrder;
+    });
+  }, [user]);
+
   useEffect(() => {
     if (isUserLoading) return;
     
@@ -153,7 +166,6 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         setManualSubCategories({});
 
         if (user && firestore) {
-            // Data is now handled by useCollection, but we need to seed initial data.
             const promptsRef = collection(firestore, "users", user.uid, "prompts");
             getDocs(query(promptsRef, limit(1))).then(snapshot => {
                 if (snapshot.empty) {
@@ -161,11 +173,15 @@ export function PromptProvider({ children }: { children: ReactNode }) {
                     mockPrompts.forEach(p => {
                         const { id, ...promptData } = p;
                         const docRef = doc(promptsRef);
-                        batch.set(docRef, {
+                        const newPrompt = {
                             ...promptData,
                             id: docRef.id,
                             userId: user.uid,
-                        });
+                        };
+                        if (!newPrompt.subCategory) {
+                          delete (newPrompt as any).subCategory;
+                        }
+                        batch.set(docRef, newPrompt);
                     });
                     batch.commit();
                 }
@@ -176,31 +192,54 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     if (user) {
         if (firestorePrompts) {
             setPrompts(firestorePrompts);
+            
             const promptCategories = [...new Set(firestorePrompts.map(p => p.category).filter(Boolean) as string[])];
-            setCategories([...new Set([...INITIAL_CATEGORIES, ...promptCategories, 'Uncategorized'])]);
+            const allCategoriesSet = new Set([...INITIAL_CATEGORIES, ...promptCategories, 'Uncategorized']);
+            
+            let savedOrder: string[] = [];
+            try {
+                const savedOrderJSON = localStorage.getItem(`${CATEGORY_ORDER_STORAGE_KEY}-${user.uid}`);
+                if (savedOrderJSON) {
+                    savedOrder = JSON.parse(savedOrderJSON);
+                }
+            } catch (e) {
+                console.error("Failed to load category order:", e);
+            }
+
+            // Use the saved order as the base, but only for categories that still exist
+            const finalOrder = [...savedOrder.filter(cat => allCategoriesSet.has(cat))];
+            
+            // Find any new categories that aren't in our saved order yet
+            const newCategories = Array.from(allCategoriesSet).filter(cat => !finalOrder.includes(cat));
+            newCategories.sort((a,b) => a.localeCompare(b)); // Sort new categories alphabetically
+
+            // Add the new sorted categories to the end
+            finalOrder.push(...newCategories);
+
+            // Ensure "Uncategorized" is always last
+            const uncategorizedIndex = finalOrder.indexOf('Uncategorized');
+            if (uncategorizedIndex > -1 && uncategorizedIndex !== finalOrder.length - 1) {
+              finalOrder.splice(uncategorizedIndex, 1);
+              finalOrder.push('Uncategorized');
+            }
+
+            setCategoriesState(finalOrder);
         }
     } else {
-        // Guest user
         setPrompts([]);
-        setCategories(INITIAL_CATEGORIES);
+        setCategoriesState(INITIAL_CATEGORIES);
     }
   }, [user, isUserLoading, firestore, sessionUser, firestorePrompts, setView]);
   
   useEffect(() => {
     if (!promptsLoading && !isMobile) {
-      const activePromptExistsAndVisible = displayedPrompts?.some(p => p.id === activePromptId);
-      if (!activePromptExistsAndVisible) {
+      if (activePromptId && !displayedPrompts?.some(p => p.id === activePromptId)) {
+        setActivePromptId(displayedPrompts?.[0]?.id || null);
+      } else if (!activePromptId && (displayedPrompts?.length ?? 0) > 0) {
         setActivePromptId(displayedPrompts?.[0]?.id || null);
       }
     }
-
-    // Handle prompt deletion selection
-    if (activePromptId && !prompts.some(p => p.id === activePromptId)) {
-        const nextPrompt = displayedPrompts?.find(p => p.id !== activePromptId);
-        setActivePromptId(nextPrompt?.id || null);
-    }
-  }, [displayedPrompts, activePromptId, promptsLoading, isMobile, prompts]);
-
+  }, [displayedPrompts, activePromptId, promptsLoading, isMobile, setActivePromptId]);
 
   const categoryTree = useMemo<CategoryNode[]>(() => {
     const tree: { [key: string]: Set<string> } = {};
@@ -222,15 +261,9 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       }
       manualSubCategories[category].forEach(sub => tree[category].add(sub));
     }
-
-    const sortedCategories = [...categories].sort((a, b) => {
-      if (a === 'Uncategorized') return 1;
-      if (b === 'Uncategorized') return -1;
-      return a.localeCompare(b);
-    });
-
-    return sortedCategories
-      .filter(cat => cat in tree || categories.includes(cat))
+    
+    return categories
+      .filter(cat => cat in tree || INITIAL_CATEGORIES.includes(cat) || cat in manualSubCategories)
       .map(catName => ({
         name: catName,
         subCategories: tree[catName] ? Array.from(tree[catName]).sort() : []
@@ -239,15 +272,23 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
   const addCategory = useCallback((newCategory: string) => {
     if (newCategory && !categories.includes(newCategory)) {
-        setCategories(prev => [...prev, newCategory]);
+        setCategories(prev => {
+            const copy = [...prev];
+            const uncategorizedIndex = copy.indexOf('Uncategorized');
+            if (uncategorizedIndex !== -1) {
+                copy.splice(uncategorizedIndex, 0, newCategory);
+                return copy;
+            }
+            return [...copy, newCategory];
+        });
     }
-  }, [categories]);
+  }, [categories, setCategories]);
 
   const addSubCategory = useCallback((categoryName: string, subCategoryName: string) => {
     setManualSubCategories(prev => {
         const currentSubs = prev[categoryName] || [];
         if (currentSubs.includes(subCategoryName)) {
-            return prev; // Avoid duplicates
+            return prev;
         }
         return {
             ...prev,
@@ -264,7 +305,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
 
     importedPrompts.forEach(p => {
       const docRef = doc(promptsRef);
-      const newPrompt: Prompt = {
+      const newPrompt: Omit<Prompt, 'id'> & { id: string } = {
         ...(p as any),
         id: docRef.id,
         userId: user.uid,
@@ -272,6 +313,9 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
+       if (!newPrompt.subCategory) {
+          delete (newPrompt as any).subCategory;
+      }
       batch.set(docRef, newPrompt);
     });
     
@@ -308,7 +352,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     await setDoc(newPromptRef, newPromptData);
     setActivePromptId(newPromptData.id);
     if(isMobile) setOpenMobile(false);
-  }, [user, firestore, view, activeSubCategory, isMobile, setOpenMobile]);
+  }, [user, firestore, view, activeSubCategory, isMobile, setOpenMobile, setActivePromptId]);
 
   const value: PromptContextType = {
     prompts,
@@ -349,3 +393,5 @@ export function usePrompts() {
   }
   return context;
 }
+
+    
