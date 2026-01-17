@@ -26,6 +26,8 @@ interface PromptContextType {
 const PromptContext = createContext<PromptContextType | undefined>(undefined);
 
 const INITIAL_CATEGORIES = ["Marketing", "Code", "Image Generation", "Writing", "SEO", "Productivity", "Other"];
+const GUEST_PROMPTS_KEY = 'promptCraftPro_guestPrompts';
+
 
 export function PromptProvider({ children }: { children: ReactNode }) {
   const { user } = useUser();
@@ -35,23 +37,53 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const [categories, setCategories] = useState<string[]>(INITIAL_CATEGORIES);
   const [view, setView] = useState<string>('All Prompts');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   useEffect(() => {
+    let loadedPrompts: Prompt[] = [];
     if (user) {
-      const userPrompts = mockPrompts.map(p => ({...p, userId: user.uid}));
-      setPrompts(userPrompts);
-      const promptCategories = [...new Set(userPrompts.map(p => p.category).filter(Boolean) as string[])];
-      setCategories(prev => [...new Set([...prev, ...promptCategories, 'Uncategorized'])]);
-
-      if (userPrompts.length > 0) {
-        setActivePromptId(userPrompts.find(p => !p.isDeleted)?.id || null);
-      }
+      // NOTE: In a real app, this would fetch from Firestore.
+      // For now, we'll use mock prompts and assign the current user's ID.
+      loadedPrompts = mockPrompts.map(p => ({...p, userId: user.uid}));
     } else {
-      setPrompts([]);
-      setActivePromptId(null);
-      setCategories(INITIAL_CATEGORIES);
+      // Guest user: load from localStorage or use mock prompts as a default.
+      try {
+        const guestPromptsJson = localStorage.getItem(GUEST_PROMPTS_KEY);
+        if (guestPromptsJson) {
+          loadedPrompts = JSON.parse(guestPromptsJson);
+        } else {
+          // No prompts in localStorage, so use mocks without a userId.
+          loadedPrompts = mockPrompts.map(p => ({...p, userId: undefined}));
+        }
+      } catch (error) {
+        console.error("Failed to load guest prompts:", error);
+        loadedPrompts = mockPrompts.map(p => ({...p, userId: undefined}));
+      }
     }
+    
+    setPrompts(loadedPrompts);
+    const promptCategories = [...new Set(loadedPrompts.map(p => p.category).filter(Boolean) as string[])];
+    setCategories(prev => [...new Set([...prev, ...promptCategories, 'Uncategorized'])]);
+
+    if (loadedPrompts.length > 0) {
+      setActivePromptId(loadedPrompts.find(p => !p.isDeleted)?.id || null);
+    } else {
+      setActivePromptId(null);
+    }
+    setIsInitialLoad(false);
+
   }, [user]);
+
+  // Save prompts to localStorage for guest users
+  useEffect(() => {
+    if (!user && !isInitialLoad) {
+      try {
+        localStorage.setItem(GUEST_PROMPTS_KEY, JSON.stringify(prompts));
+      } catch (error) {
+        console.error("Failed to save guest prompts:", error);
+      }
+    }
+  }, [prompts, user, isInitialLoad]);
 
   const addCategory = useCallback((newCategory: string) => {
     if (newCategory && !categories.includes(newCategory)) {
@@ -77,10 +109,6 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   }, [activePromptId]);
   
   const createNewPrompt = useCallback(() => {
-    if (!user) {
-      console.log("Please log in to create a new prompt.");
-      return;
-    }
     const newPrompt: Prompt = {
       id: `prompt-${Date.now()}`,
       title: 'Untitled Prompt',
@@ -90,7 +118,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       isFavorite: false,
       isDeleted: false,
       isTemplate: false,
-      userId: user.uid,
+      userId: user?.uid,
       versions: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -127,7 +155,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
         return filteredPrompts.filter(p => p.tags.includes(filterTag));
     }
 
-    return filteredPrompts;
+    return filteredPrompts.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [prompts, view, filterTag, searchQuery]);
 
 

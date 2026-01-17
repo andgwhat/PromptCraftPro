@@ -97,8 +97,7 @@
       "required": [
         "id",
         "title",
-        "content",
-        "userId"
+        "content"
       ]
     },
     "PromptVersion": {

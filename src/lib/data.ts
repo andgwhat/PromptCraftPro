@@ -1,4 +1,4 @@
-import type { Prompt, User } from './types';
+import type { Prompt } from './types';
 
 // The mockUser is no longer needed as we are using real authentication
 // export const mockUser: User = {
@@ -8,7 +8,7 @@ import type { Prompt, User } from './types';
 //   avatarUrl: 'https://picsum.photos/seed/100/100/100',
 // };
 
-export const mockPrompts: Prompt[] = [
+export const mockPrompts: Omit<Prompt, 'userId'>[] = [
   {
     id: 'prompt-1',
     title: 'Marketing Copy for New Sneaker',
@@ -18,7 +18,6 @@ export const mockPrompts: Prompt[] = [
     isFavorite: true,
     isDeleted: false,
     isTemplate: false,
-    userId: 'user-1',
     versions: [
       {
         id: 'v1',
@@ -39,7 +38,6 @@ export const mockPrompts: Prompt[] = [
     isFavorite: false,
     isDeleted: false,
     isTemplate: true,
-    userId: 'user-1',
     versions: [],
     createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
     updatedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
@@ -53,7 +51,6 @@ export const mockPrompts: Prompt[] = [
     isFavorite: false,
     isDeleted: false,
     isTemplate: false,
-    userId: 'user-1',
     versions: [],
     createdAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
     updatedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
