@@ -35,9 +35,13 @@ export default function LoginPage() {
     try {
       await signInWithPopup(auth, provider);
       // The useEffect will handle the redirect
-    } catch (error) {
-      console.error("Error signing in with Google", error);
-      // Optionally, show a toast to the user
+    } catch (error: any) {
+      // This error occurs when the user closes the sign-in popup.
+      // It's not a critical error, so we can safely ignore it.
+      if (error.code !== 'auth/popup-closed-by-user') {
+        console.error("Error signing in with Google", error);
+        // Optionally, show a toast to the user for other errors
+      }
     }
   };
 
