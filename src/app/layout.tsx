@@ -3,6 +3,7 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { PromptProvider } from '@/contexts/prompt-context';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
+import { SidebarProvider } from '@/components/ui/sidebar';
 
 export const metadata: Metadata = {
   title: 'Prompt Craft Pro',
@@ -24,10 +25,12 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <FirebaseClientProvider>
-          <PromptProvider>
-            {children}
-            <Toaster />
-          </PromptProvider>
+          <SidebarProvider>
+            <PromptProvider>
+              {children}
+              <Toaster />
+            </PromptProvider>
+          </SidebarProvider>
         </FirebaseClientProvider>
       </body>
     </html>

@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useState, type ReactNode, useEf
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, writeBatch, setDoc, getDocs, query, limit, updateDoc, deleteField } from 'firebase/firestore';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useSidebar } from '@/components/ui/sidebar';
 
 interface CategoryNode {
   name: string;
@@ -55,6 +56,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   const [activeSubCategory, setActiveSubCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const isMobile = useIsMobile();
+  const { setOpenMobile } = useSidebar();
   const [sessionUser, setSessionUser] = useState<typeof user | null>(null);
 
   const setView = useCallback((newView: string) => {
@@ -71,6 +73,8 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   }, [user, firestore]);
 
   const { data: firestorePrompts, isLoading: promptsLoading } = useCollection<Prompt>(promptsQuery);
+
+  const getPromptById = useCallback((id: string) => prompts.find(p => p.id === id), [prompts]);
 
   const displayedPrompts = useMemo(() => {
     if (user && promptsLoading) return null;
@@ -125,6 +129,12 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       updatedFields.deletedAt = new Date().toISOString();
     } else if (updatedPromptData.isDeleted === false) {
       updatedFields.deletedAt = deleteField();
+    }
+    
+    // Firestore does not support `undefined`. If subCategory is being unset,
+    // we must explicitly delete the field.
+    if ('subCategory' in dataToUpdate && dataToUpdate.subCategory === undefined) {
+        updatedFields.subCategory = deleteField();
     }
 
     await updateDoc(docRef, updatedFields);
@@ -185,11 +195,11 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     }
 
     // Handle prompt deletion selection
-    if (updatePrompt && activePromptId && !prompts.some(p => p.id === activePromptId)) {
+    if (activePromptId && !prompts.some(p => p.id === activePromptId)) {
         const nextPrompt = displayedPrompts?.find(p => p.id !== activePromptId);
         setActivePromptId(nextPrompt?.id || null);
     }
-  }, [displayedPrompts, activePromptId, promptsLoading, isMobile, prompts, updatePrompt]);
+  }, [displayedPrompts, activePromptId, promptsLoading, isMobile, prompts]);
 
 
   const categoryTree = useMemo<CategoryNode[]>(() => {
@@ -255,7 +265,7 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     importedPrompts.forEach(p => {
       const docRef = doc(promptsRef);
       const newPrompt: Prompt = {
-        ...p,
+        ...(p as any),
         id: docRef.id,
         userId: user.uid,
         versions: [],
@@ -269,20 +279,18 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   
   }, [user, firestore]);
 
-  const getPromptById = useCallback((id: string) => prompts.find(p => p.id === id), [prompts]);
-
-  const createNewPrompt = useCallback(async () => {
+  const createNewPrompt = useCallback(async (): Promise<void> => {
     if (!user || !firestore) {
       return;
     }
     
     const newPromptRef = doc(collection(firestore, 'users', user.uid, 'prompts'));
-    const newPrompt: Prompt = {
+    
+    const newPromptData: Record<string, any> = {
       id: newPromptRef.id,
       title: 'Untitled Prompt',
       content: '',
       category: view !== 'All Prompts' && view !== 'Favorites' && view !== 'Templates' && view !== 'Trash' && view !== 'Uncategorized' ? view : 'Uncategorized',
-      subCategory: activeSubCategory || undefined,
       tags: [],
       isFavorite: false,
       isDeleted: false,
@@ -292,9 +300,15 @@ export function PromptProvider({ children }: { children: ReactNode }) {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    await setDoc(newPromptRef, newPrompt);
-    setActivePromptId(newPrompt.id);
-  }, [user, firestore, view, activeSubCategory]);
+
+    if (activeSubCategory) {
+      newPromptData.subCategory = activeSubCategory;
+    }
+
+    await setDoc(newPromptRef, newPromptData);
+    setActivePromptId(newPromptData.id);
+    if(isMobile) setOpenMobile(false);
+  }, [user, firestore, view, activeSubCategory, isMobile, setOpenMobile]);
 
   const value: PromptContextType = {
     prompts,

@@ -154,22 +154,24 @@ export function AppSidebar() {
               return;
             }
 
-            const importedPrompts = json.map((row: any): Omit<Prompt, 'id' | 'createdAt' | 'updatedAt' | 'versions' | 'userId'> => {
-                return {
+            const importedPrompts = json.map((row: any) => {
+                const promptData: Record<string, any> = {
                     title: row['Title'] || 'Untitled Imported Prompt',
                     content: row['Content'] || '',
                     category: row['Category'] === 'N/A' ? 'Uncategorized' : row['Category'],
-                    subCategory: row['Sub-Category'] === 'N/A' ? undefined : row['Sub-Category'],
                     tags: row['Tags'] ? (row['Tags'] as string).split(',').map(t => t.trim()).filter(Boolean) : [],
                     isFavorite: row['Is Favorite'] === 'Yes',
                     isDeleted: false,
-                    deletedAt: undefined,
                     isTemplate: row['Is Template'] === 'Yes',
                 };
+                if (row['Sub-Category'] && row['Sub-Category'] !== 'N/A') {
+                    promptData.subCategory = row['Sub-Category'];
+                }
+                return promptData;
             }).filter(p => p.title !== 'Untitled Imported Prompt' || p.content !== '');
 
             if (importedPrompts.length > 0) {
-              addImportedPrompts(importedPrompts);
+              addImportedPrompts(importedPrompts as Omit<Prompt, 'id' | 'createdAt' | 'updatedAt' | 'versions' | 'userId'>[]);
               toast({ title: 'Import Successful', description: `${importedPrompts.length} prompts have been imported.`});
             } else {
               toast({ title: 'Import Canceled', description: 'No valid prompts found in the file.'});

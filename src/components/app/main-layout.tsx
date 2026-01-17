@@ -1,5 +1,4 @@
 import {
-  SidebarProvider,
   Sidebar,
   SidebarInset,
 } from '@/components/ui/sidebar';
@@ -8,7 +7,7 @@ import { Header } from '@/components/app/header';
 
 export function MainLayout({ children }: { children: React.ReactNode }) {
   return (
-    <SidebarProvider>
+    <>
       <AppSidebar />
       <SidebarInset>
         <Header />
@@ -16,6 +15,6 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
             {children}
         </main>
       </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }
