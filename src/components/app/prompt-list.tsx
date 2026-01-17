@@ -1,5 +1,16 @@
 'use client';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import {
     Card,
     CardContent,
     CardFooter,
@@ -10,11 +21,13 @@ import { usePrompts } from '@/contexts/prompt-context';
 import { Badge } from '../ui/badge';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { LayoutGrid, Star, Undo2 } from 'lucide-react';
+import { LayoutGrid, Star, Undo2, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
+import { useToast } from '@/hooks/use-toast';
 
 export function PromptList() {
   const { displayedPrompts, activePromptId, setActivePromptId, updatePrompt, setFilterTag, view } = usePrompts();
+  const { toast } = useToast();
 
   if (displayedPrompts === null) {
     return <div className="p-4 text-center text-sm text-muted-foreground">Loading prompts...</div>;
@@ -55,17 +68,51 @@ export function PromptList() {
                         </div>
                         <div className="flex items-center gap-1">
                             {view !== 'Trash' && (
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-6 w-6"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        updatePrompt({ id: prompt.id, isFavorite: !prompt.isFavorite });
-                                    }}
-                                >
-                                    <Star className={cn('h-4 w-4', prompt.isFavorite ? 'fill-yellow-400 text-yellow-500' : '')} />
-                                </Button>
+                                <>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-6 w-6"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            updatePrompt({ id: prompt.id, isFavorite: !prompt.isFavorite });
+                                        }}
+                                    >
+                                        <Star className={cn('h-4 w-4', prompt.isFavorite ? 'fill-yellow-400 text-yellow-500' : '')} />
+                                    </Button>
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-6 w-6 hover:text-destructive"
+                                                onClick={(e) => e.stopPropagation()}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent onClick={(e) => e.stopPropagation()}>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    This will move the prompt to the trash. You can restore it later.
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction
+                                                    onClick={() => {
+                                                        updatePrompt({ id: prompt.id, isDeleted: true });
+                                                        toast({ title: 'Prompt Moved to Trash' });
+                                                    }}
+                                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                                >
+                                                    Delete
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
+                                </>
                             )}
                              {view === 'Trash' && (
                                 <Button
