@@ -383,7 +383,7 @@ export function AppSidebar() {
                               <Collapsible>
                                 <CollapsibleTrigger asChild className="w-full">
                                     <SidebarMenuButton size="sm" isActive={view === categoryNode.name && !activeSubCategory} onClick={() => setView(categoryNode.name)} className="justify-between pr-8">
-                                      <div className="flex items-center gap-2 min-w-0">
+                                      <div className="flex flex-1 items-center gap-2 min-w-0">
                                         {getCategoryIcon(categoryNode.name)}
                                         <span className="truncate">{categoryNode.name}</span>
                                       </div>
